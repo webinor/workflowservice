@@ -128,7 +128,33 @@ class WorkflowCompletionEvaluator
              */
             case "CUSTOM":
 
-                // throw new Exception("Error Processing Request", 1);
+
+                
+                
+                
+                
+                if (in_array('purchase_request',$documentData)) {
+                    
+                    
+                    $purchaseRequest = $documentData['purchase_request'];
+                    
+                    $isExternal = $purchaseRequest['type'] == "EXTERNAL";
+                    
+                    // throw new Exception(json_encode($purchaseRequest['type']), 1);
+
+                    if ($isExternal) {
+
+                          return $assignments
+                    ->where("decision", "APPROVED")
+                    ->isNotEmpty();
+                        
+                    
+                    }
+
+                
+                    
+                
+                }
                 
 
                 return $this->evaluateCustomRule(

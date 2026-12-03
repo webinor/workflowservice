@@ -2512,6 +2512,9 @@ protected function advanceWorkflowAfterStep(
             "user_id" => $user["id"],
         ];
 
+        // throw new Exception(json_encode($payload), 1);
+
+
         $response = Http::withToken($request->bearerToken())
             ->acceptJson()
             ->post(
@@ -3582,7 +3585,157 @@ public function markReceiptsReceivedWaitingClosure(
     }
 }
 
-    protected function checkBlockingRules(
+protected function checkBlockingRules(
+    WorkflowInstance $instance,
+    WorkflowInstanceStep $currentStep,
+    array $documentData
+) {
+    $blockingRules = WorkflowCondition::where(
+        "workflow_step_id",
+        $currentStep->workflow_step_id
+    )
+        ->where("condition_kind", "BLOCKING")
+        ->get();
+
+    // Aucun blocage configuré.
+    if ($blockingRules->isEmpty()) {
+        return [
+            "isValid" => true,
+            "data" => ["message" => ""],
+        ];
+    }
+
+    /*
+     * Regroupement des conditions.
+     *
+     * Les conditions sans group_id sont considérées
+     * comme des groupes indépendants.
+     */
+    $groups = $blockingRules->groupBy(function ($rule) {
+        return $rule->group_id ?: "rule_" . $rule->id;
+    });
+
+    // throw new Exception(json_encode($groups), 1);
+    
+
+    foreach ($groups as $groupRules) {
+
+        // Séparation des conditions de déclenchement
+        // et des conditions obligatoires.
+        $triggerRules = $groupRules->filter(function ($rule) {
+            return empty($rule->required_type);
+        });
+
+        $requiredRules = $groupRules->filter(function ($rule) {
+            return !empty($rule->required_type);
+        });
+
+        // throw new Exception(json_encode($triggerRules), 1);
+
+
+        /*
+         * CAS 1 : Groupe avec conditions de déclenchement
+         * et conditions obligatoires.
+         */
+        if ($triggerRules->isNotEmpty() && $requiredRules->isNotEmpty()) {
+
+            // Toutes les conditions de déclenchement doivent être vraies.
+            $triggerMatched = $triggerRules->every(function ($rule) use ($documentData) {
+                return $this->evaluateCondition($rule, $documentData);
+            });
+
+            // throw new Exception(json_encode($triggerMatched), 1);
+
+
+            // Si le déclencheur n'est pas satisfait,
+            // ce groupe ne peut pas bloquer le workflow.
+            if (!$triggerMatched) {
+                continue;
+            }
+
+            // Vérification des conditions obligatoires.
+            $failedRules = $requiredRules->filter(function ($rule) use ($documentData) {
+                return !$this->evaluateCondition($rule, $documentData);
+            });
+
+            // throw new Exception(json_encode($failedRules), 1);
+
+
+            // Au moins une condition obligatoire n'est pas satisfaite.
+            if ($failedRules->isNotEmpty()) {
+
+                $messages = $failedRules
+                    ->map(function ($rule) {
+                        return $rule->error_message ?? "Condition non satisfaite.";
+                    })
+                    ->unique()
+                    ->values()
+                    ->all();
+
+            // throw new Exception(json_encode($messages), 1);
+                
+
+                return [
+                    "isValid" => false,
+                    "data" => [
+                        "message" => implode("\n", $messages),
+                        "required_type" => $failedRules
+                            ->pluck("required_type")
+                            ->filter()
+                            ->unique()
+                            ->values()
+                            ->all(),
+                    ],
+                ];
+            }
+
+            // Toutes les conditions obligatoires sont satisfaites.
+            continue;
+        }
+
+        /*
+         * CAS 2 : Groupe sans séparation entre déclencheurs
+         * et conditions obligatoires.
+         *
+         * Conservation du comportement historique :
+         * une condition non satisfaite bloque le workflow.
+         */
+        $failedRules = $groupRules->filter(function ($rule) use ($documentData) {
+            return !$this->evaluateCondition($rule, $documentData);
+        });
+
+        if ($failedRules->isNotEmpty()) {
+
+            $messages = $failedRules
+                ->map(function ($rule) {
+                    return $rule->error_message ?? "Condition non satisfaite.";
+                })
+                ->unique()
+                ->values()
+                ->all();
+
+            return [
+                "isValid" => false,
+                "data" => [
+                    "message" => implode("\n", $messages),
+                    "required_type" => $failedRules
+                        ->pluck("required_type")
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all(),
+                ],
+            ];
+        }
+    }
+
+    return [
+        "isValid" => true,
+        "data" => ["message" => ""],
+    ];
+}
+
+    protected function OldcheckBlockingRules(
         WorkflowInstance $instance,
         WorkflowInstanceStep $currentStep,
         array $documentData
@@ -3595,7 +3748,7 @@ public function markReceiptsReceivedWaitingClosure(
             ->where("condition_kind", "BLOCKING")
             ->get();
 
-        //  throw new Exception(json_encode($currentStep), 1);
+        //  throw new Exception(json_encode($blockingRules), 1);
 
         foreach ($blockingRules as $rule) {
             //  return
@@ -3603,6 +3756,10 @@ public function markReceiptsReceivedWaitingClosure(
             //  throw new Exception(json_encode($rule), 1);
 
             $test = $this->evaluateCondition($rule, $documentData);
+
+            //  throw new Exception(json_encode($test), 1);
+
+
             if (!$test) {
                 //  $test;
                 return [
