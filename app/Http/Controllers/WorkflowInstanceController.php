@@ -397,6 +397,7 @@ class WorkflowInstanceController extends Controller
                             ->unique()
                             ->implode(" / ");
 
+                        
                        
 
                         // if (
@@ -502,6 +503,9 @@ class WorkflowInstanceController extends Controller
                         ->filter()
                         ->unique()
                         ->values();
+
+                        // throw new Exception(json_encode($usersByRoles), 1);
+
 
                     if ($flatUsers->count() === 1) {
                         $displayName = $flatUsers->first();
