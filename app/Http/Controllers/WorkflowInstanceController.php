@@ -2823,7 +2823,7 @@ protected function advanceWorkflowAfterStep(
          * =====================================================
          */
 
-        throw new Exception($documentData['uuid'], 1);
+        // throw new Exception($documentData['uuid'], 1);
         
 
         if ($documentData['uuid'] != "867462b6-5e7a-472d-8058-3a29ef74d6df") {
