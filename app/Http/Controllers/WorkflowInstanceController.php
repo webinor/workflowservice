@@ -317,6 +317,9 @@ class WorkflowInstanceController extends Controller
                                 "Utilisateur inconnu"
                         )
                         ->implode(" / ");
+
+                    // throw new Exception(json_encode($users), 1);
+
                 } /**
                  * =======================================
                  * CAS 2 : ETAPE EN COURS (DYNAMIC)
@@ -2830,11 +2833,11 @@ protected function advanceWorkflowAfterStep(
         // throw new Exception($documentData['uuid'], 1);
         
 
-        // if ($documentData['uuid'] != "867462b6-5e7a-472d-8058-3a29ef74d6df") {
+        if ($documentData['uuid'] != "867462b6-5e7a-472d-8058-3a29ef74d6df") {
           
             DB::commit();
 
-        // }
+        }
 
         /*
          * =====================================================
