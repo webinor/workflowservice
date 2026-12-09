@@ -2377,7 +2377,7 @@ protected function advanceWorkflowAfterStep(
                 if ($instance['document_uuid'] == "c8b8eac7-48ac-4141-bec2-cac9b6de1569") {
 
 
-               throw new Exception(json_encode($actionStep));
+            //    throw new Exception(json_encode($actionStep));
             
         
         }
@@ -2415,7 +2415,7 @@ protected function advanceWorkflowAfterStep(
 
             // 🔹 Vérifier les règles de blocage avant validation
             // return
-            if ($currentStep->workflowStep->check_before) {
+            if ($currentStep->workflowStep->check_before && $permissionRequired == "validate") {
 
             // throw new Exception("Verification avant", 1);
 
