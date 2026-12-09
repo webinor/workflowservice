@@ -2367,7 +2367,7 @@ protected function advanceWorkflowAfterStep(
 
             $actionStep = WorkflowActionStep::find($request->get('actionStepId'));
 
-            $permissionRequired = $actionStep->permission_required;
+            $permissionRequired = $actionStep ? $actionStep->permission_required : null;
 
           
 
@@ -2415,7 +2415,7 @@ protected function advanceWorkflowAfterStep(
 
             // 🔹 Vérifier les règles de blocage avant validation
             // return
-            if ($currentStep->workflowStep->check_before && $permissionRequired == "validate") {
+            if ($currentStep->workflowStep->check_before && $permissionRequired && $permissionRequired == "validate") {
 
             // throw new Exception("Verification avant", 1);
 
