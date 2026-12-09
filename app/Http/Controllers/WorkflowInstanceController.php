@@ -2367,8 +2367,20 @@ protected function advanceWorkflowAfterStep(
 
             $actionStep = WorkflowActionStep::find($request->get('actionStepId'));
 
+            $permissionRequired = $actionStep->permission_required;
+
+          
+
             // 1️⃣ Récupérer l'instance de workflow
             $instance = $this->getCurrentWorkflowInstance($documentId);
+
+                if ($instance['document_uuid'] == "c8b8eac7-48ac-4141-bec2-cac9b6de1569") {
+
+
+               throw new Exception(json_encode($actionStep));
+            
+        
+        }
 
             // 2️⃣ Récupérer l'étape en cours
             $currentStep = $this->resolver->getCurrentStep($instance);
