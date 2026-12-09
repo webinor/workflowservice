@@ -2415,7 +2415,14 @@ protected function advanceWorkflowAfterStep(
 
             // 🔹 Vérifier les règles de blocage avant validation
             // return
-            if ($currentStep->workflowStep->check_before && $permissionRequired && $permissionRequired == "validate") {
+            if(!$currentStep->workflowStep->check_before || ($permissionRequired && $permissionRequired == "return")){
+
+
+            }
+            
+            else
+            // ($currentStep->workflowStep->check_before && $permissionRequired && $permissionRequired == "validate")
+         {
 
             // throw new Exception("Verification avant", 1);
 
@@ -2453,6 +2460,8 @@ protected function advanceWorkflowAfterStep(
                 ]);
             }
             }
+
+
 
             DB::commit();
 
