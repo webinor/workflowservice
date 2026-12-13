@@ -170,7 +170,7 @@ class OldRegularizationSheetStatusHandler
 
                 throw new Exception(
                     sprintf(
-                        'Code de transaction inconnu pour la fiche '
+                        'Code de transction inconnu pour la fiche '
                         . 'à régulariser : "%s".',
                         $transactionTypeCode
                     )

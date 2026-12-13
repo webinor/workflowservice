@@ -327,8 +327,7 @@ class MissionStatusHandler
 
                 throw new Exception(
                     sprintf(
-                        'Code de transaction inconnu pour la fiche '
-                        . 'à régulariser : "%s".',
+                        'Code de transaction de mission inconnu : "%s".',
                         $transactionTypeCode
                     )
                 );
