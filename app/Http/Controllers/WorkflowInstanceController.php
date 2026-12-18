@@ -711,6 +711,14 @@ class WorkflowInstanceController extends Controller
             $documentData
         );
 
+        if ($documentData['documentType']['name']== "Achat") {
+           
+
+        throw new Exception(json_encode($reachableSteps));
+
+        
+        }
+
         /*
         |--------------------------------------------------------------------------
         | 🔎 AUDIT COMPLET DES ÉTAPES ACCESSIBLES
