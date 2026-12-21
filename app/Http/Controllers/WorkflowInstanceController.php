@@ -2865,14 +2865,19 @@ protected function advanceWorkflowAfterStep(
          * =====================================================
          */
 
-        // throw new Exception($documentData['uuid'], 1);
         
 
-        // if ($documentData['uuid'] != "867462b6-5e7a-472d-8058-3a29ef74d6df") {
+        if ($documentData['uuid'] != "450a27f8-6ef5-43b5-9bd8-9ea5481ce3ac") {
           
             DB::commit();
 
-        // }
+        }
+        else{
+
+        throw new Exception($documentData['uuid'], 1);
+
+
+        }
 
         /*
          * =====================================================
