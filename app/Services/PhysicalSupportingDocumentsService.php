@@ -200,6 +200,9 @@ Log::debug('DocumentServiceClient : authentification configurée.', [
     'token_present' => true,
 ]);
 
+
+         throw new Exception(json_encode($url));
+
            
 
             $response = $http->post($url, $payload);
