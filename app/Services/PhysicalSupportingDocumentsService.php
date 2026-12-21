@@ -149,6 +149,9 @@ $url = $this->baseUrl
             $context
         );
 
+         throw new Exception(json_encode($url));
+
+
         try {
             /*
              * -----------------------------------------------------
@@ -201,7 +204,6 @@ Log::debug('DocumentServiceClient : authentification configurée.', [
 ]);
 
 
-         throw new Exception(json_encode($url));
 
            
 
