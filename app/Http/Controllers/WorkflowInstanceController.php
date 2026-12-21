@@ -2713,6 +2713,9 @@ protected function advanceWorkflowAfterStep(
             $documentData
         );
 
+        // throw new Exception($isCompleted, 1);
+        
+
         $hasRejected = $assignments
             ->where("decision", "REJECTED")
             ->isNotEmpty();

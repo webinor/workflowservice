@@ -61,6 +61,9 @@ class WorkflowCompletionEvaluator
 
         $rule = $workflowStep->completion_rule ?? "ANY";
 
+        // throw new Exception($rule, 1);
+
+
         switch ($rule) {
 
             /*
