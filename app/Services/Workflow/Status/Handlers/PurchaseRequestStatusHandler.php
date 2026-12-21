@@ -163,7 +163,7 @@ class PurchaseRequestStatusHandler
                 '/purchase-receipts/confirm-physical-transmission'
             );
 
-         throw new Exception(json_encode($result));
+        //  throw new Exception(json_encode($result));
         
 
         /*

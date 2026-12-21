@@ -259,6 +259,16 @@ public function fetchDocuments(
     // Début de la mesure globale de la méthode.
     $methodStart = microtime(true);
 
+    logger()->info('FETCH DOCUMENTS - INPUT', [
+    'type' => get_debug_type($documentIds),
+    'class' => is_object($documentIds)
+        ? get_class($documentIds)
+        : null,
+    'first_item_type' => $documentIds instanceof \Illuminate\Support\Collection
+        ? get_debug_type($documentIds->first())
+        : null,
+]);
+
     $ids = $documentIds->toArray();
 
     $url = config("services.document_service.base_url") . "/by-ids";
@@ -317,6 +327,27 @@ public function fetchDocuments(
 
     $decodedResponse = $response->json();
 
+//     logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
+//     'status' => $response->status(),
+//     'decoded_type' => get_debug_type($decodedResponse),
+//     'decoded_class' => is_object($decodedResponse)
+//         ? get_class($decodedResponse)
+//         : null,
+//     'first_item_type' => is_array($decodedResponse)
+//         ? get_debug_type(reset($decodedResponse))
+//         : null,
+//     'first_item_class' => is_array($decodedResponse) && is_object(reset($decodedResponse))
+//         ? get_class(reset($decodedResponse))
+//         : null,
+// ]);
+
+logger()->info('DOCUMENT SERVICE - FIRST ITEM', [
+    'first_item' => $decodedResponse[0] ?? null,
+    'first_item_keys' => isset($decodedResponse[0]) && is_array($decodedResponse[0])
+        ? array_keys($decodedResponse[0])
+        : [],
+]);
+
     $decodeDurationMs = round(
         (microtime(true) - $decodeStart) * 1000,
         2
@@ -367,56 +398,6 @@ public function fetchDocuments(
     );
 }
 
-    public function OldfetchDocuments(
-    $documentIds,
-    array $documentTypes,
-    ?array $filters,
-    Request $request,
-    bool $isStat = false,
-    bool $shouldEnrich = true
-): array {
-
-    $ids = $documentIds->toArray();
-
-    $url = config("services.document_service.base_url") . "/by-ids";
-
-    $queryParams = [
-        "ids" => $ids,
-        "documentTypes" => $documentTypes,
-        "filters" => $filters,
-        "shouldEnrich" => $shouldEnrich,
-        "isStat" => $isStat,
-    ];
-
-    logger()->info("DOCUMENT CLIENT - REQUETE BY IDS", [
-        "url" => $url,
-        "ids_count" => count($ids),
-        "ids" => $ids,
-        "document_types" => $documentTypes,
-        "filters" => $filters,
-        "is_stat" => $isStat,
-        "should_enrich" => $shouldEnrich,
-    ]);
-
-    $response = Http::withToken($request->bearerToken())
-        ->acceptJson()
-        ->get($url, $queryParams);
-
-    logger()->info("DOCUMENT CLIENT - REPONSE BY IDS", [
-        "http_status" => $response->status(),
-        "response_is_json" => $response->header("Content-Type"),
-        "response_count" => count($response->json() ?? []),
-        "response_body" => $response->body(),
-    ]);
-
-    if ($response->ok()) {
-        return $response->json();
-    }
-
-    throw new Exception(
-        json_encode($response->body()),
-        1
-    );
-}
+   
 
 }

@@ -455,6 +455,13 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
+    logger()->info('AUTHORIZED DOCUMENT IDS - TYPE', [
+    'type' => get_debug_type($authorizedDocumentIds),
+    'class' => is_object($authorizedDocumentIds)
+        ? get_class($authorizedDocumentIds)
+        : null,
+]);
+
     $documentsAfterFilters = $this->documentClient->fetchDocuments(
         $authorizedDocumentIds,
         $document_type,
@@ -463,6 +470,9 @@ public function getDocuments(
         false,
         true
     );
+
+    // throw new Exception(json_encode($documentsAfterFilters), 1);
+
 
     $logPerf('15_FETCH_DOCUMENTS_WITH_FILTERS', [
         'authorized_ids_count' => $authorizedDocumentIds->count(),
@@ -662,6 +672,9 @@ public function getDocuments(
         ->values()
         ->toArray();
 
+    // throw new Exception(json_encode($documents), 1);
+    
+
     $logPerf('23_ENRICH_DOCUMENTS_INDIVIDUALLY', [
         'documents_count' => count($documents),
     ]);
@@ -703,6 +716,9 @@ public function getDocuments(
         $userId,
         $validationContext
     );
+
+    // throw new Exception(json_encode($workflowInstances), 1);
+
 
     $logPerf('25_ENRICH_DOCUMENTS_FINAL', [
         'documents_count' => is_countable($documents)
@@ -2006,7 +2022,7 @@ $query = $policy->apply(
         int $userId,
         string $context
     ): array {
-        $translations = $this->statusTranslations();
+        // $translations = $this->statusTranslations();
 
         // throw new Exception(json_encode($documents), 1);
 
@@ -2014,8 +2030,7 @@ $query = $policy->apply(
            
             ->map(function ($doc) use (
                 $workflowInstances,
-                $actionableSteps,
-                $translations
+                $actionableSteps
             ) {
                 $instance = $workflowInstances[$doc["id"]] ?? null;
 
