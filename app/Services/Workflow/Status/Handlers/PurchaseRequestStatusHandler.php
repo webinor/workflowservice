@@ -105,7 +105,6 @@ class PurchaseRequestStatusHandler
             trim($transactionTypeCode)
         );
 
-         throw new Exception($transactionTypeCode);
 
         /*
         |--------------------------------------------------------------------------
@@ -162,6 +161,9 @@ class PurchaseRequestStatusHandler
                 $source,
                 $transactionTypeCode
             );
+
+         throw new Exception($transactionTypeCode);
+        
 
         /*
         |--------------------------------------------------------------------------
