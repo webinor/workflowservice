@@ -208,6 +208,7 @@ Log::debug('DocumentServiceClient : authentification configurée.', [
 
                 return [
                     'success' => false,
+                    'payload' => $payload,
                     'message' => is_array($body)
                         ? ($body['message'] ?? 'Échec du Document Service.')
                         : 'Réponse HTTP invalide du Document Service.',
