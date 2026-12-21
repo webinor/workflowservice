@@ -162,7 +162,7 @@ class PurchaseRequestStatusHandler
                 $transactionTypeCode
             );
 
-         throw new Exception($transactionTypeCode);
+         throw new Exception(json_encode($result));
         
 
         /*
