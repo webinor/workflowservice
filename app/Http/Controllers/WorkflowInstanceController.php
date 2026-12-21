@@ -4224,7 +4224,7 @@ protected function getNextStep(
     $request
 );
 
-//   throw new Exception(json_encode($confirmationResult), 1);
+  throw new Exception(json_encode($confirmationResult), 1);
 
         }
 
