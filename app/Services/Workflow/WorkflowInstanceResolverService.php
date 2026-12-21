@@ -161,7 +161,7 @@ public function getCurrentStep(
 
         if (!$currentInstanceStep) {
 
-          throw new \Exception(json_encode($currentInstanceStep), 1);
+        //   throw new \Exception(json_encode($currentInstanceStep), 1);
 
 
     return WorkflowStatusLabel::where(
