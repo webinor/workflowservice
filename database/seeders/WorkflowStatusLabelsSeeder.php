@@ -187,6 +187,15 @@ class WorkflowStatusLabelsSeeder extends Seeder
     'status_type' => 'COMMON',
 ],
 
+[
+    'code' => 'CLOSED',
+    'label' => 'Clôturée',
+    'emoji' => '🔒',
+    'color' => 'success',
+    'is_configurable' => true,
+    'status_type' => 'COMMON',
+],
+
 
 // [
 //     'code' => 'PAID_WAITING_MISSION_EXPENSE',
