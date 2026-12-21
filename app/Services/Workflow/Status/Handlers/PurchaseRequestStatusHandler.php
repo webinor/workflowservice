@@ -105,6 +105,8 @@ class PurchaseRequestStatusHandler
             trim($transactionTypeCode)
         );
 
+         throw new Exception($transactionTypeCode);
+
         /*
         |--------------------------------------------------------------------------
         | 3. Vérification de la transaction
