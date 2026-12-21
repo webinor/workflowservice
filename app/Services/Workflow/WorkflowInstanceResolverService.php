@@ -21,7 +21,46 @@ class WorkflowInstanceResolverService
 //     }
 
 
-  public function getCurrentStep(
+public function getCurrentStep(
+    WorkflowInstance $instance
+): ?WorkflowInstanceStep {
+
+    $assignmentColumns = [
+        'id',
+        'instance_step_id',
+        'role_id',
+        'assigned_user_id',
+        'source_type',
+        'source_value',
+    ];
+
+    $query = $instance->instance_steps()
+        ->with([
+            'workflowInstance',
+            'workflowStep.workflowActionSteps',
+            'workflowStatusLabel',
+            'assignments' => function ($query) use ($assignmentColumns) {
+                $query->select($assignmentColumns);
+            },
+        ]);
+
+    if ($instance->status === 'COMPLETE') {
+        return null;
+        return $query
+            ->where('status', 'COMPLETE')
+            ->orderByDesc('executed_at')
+            ->orderByDesc('position')
+            ->first();
+    }
+
+    return $query
+        ->where('status', 'PENDING')
+        ->orderBy('position')
+        ->first();
+}
+
+
+  public function OldgetCurrentStep2(
     WorkflowInstance $instance
 ): ?WorkflowInstanceStep {
 
@@ -118,7 +157,7 @@ class WorkflowInstanceResolverService
 
         $currentInstanceStep = $this->getCurrentStep($instance);
 
-          throw new \Exception(json_encode($currentInstanceStep), 1);
+        //   throw new \Exception(json_encode($currentInstanceStep), 1);
 
         if (!$currentInstanceStep) {
 
