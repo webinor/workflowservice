@@ -118,7 +118,7 @@ class WorkflowInstanceResolverService
 
         $currentInstanceStep = $this->getCurrentStep($instance);
 
-          throw new \Exception(json_encode($currentInstanceStep), 1);
+        //   throw new \Exception(json_encode($currentInstanceStep), 1);
 
         if (!$currentInstanceStep) {
 
@@ -162,6 +162,8 @@ class WorkflowInstanceResolverService
         if ($currentInstanceStep->workflowStatusLabel) {
             return $currentInstanceStep->workflowStatusLabel;
         }
+
+        //   throw new \Exception(json_encode($currentInstanceStep), 1);
 
 
         // label configuré sur la step
