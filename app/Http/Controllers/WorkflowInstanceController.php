@@ -2874,7 +2874,10 @@ protected function advanceWorkflowAfterStep(
         }
         else{
 
-        throw new Exception($documentData['uuid'], 1);
+            DB::commit();
+
+
+        // throw new Exception($documentData['uuid'], 1);
 
 
         }
