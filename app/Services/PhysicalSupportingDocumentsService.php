@@ -142,7 +142,7 @@ $url = $this->baseUrl
     'transaction_type_code' => $transactionTypeCode,
 ];
 
-         throw new Exception(json_encode($payload));
+        //  throw new Exception(json_encode($payload));
 
         Log::info(
             '[PhysicalSupportingDocuments] Début de la confirmation de transmission.',
