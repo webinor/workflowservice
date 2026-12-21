@@ -149,10 +149,10 @@ $url = $this->baseUrl
             $context
         );
 
-         throw new Exception(json_encode($url));
+        //  throw new Exception(json_encode($url));
 
 
-        try {
+    try {
             /*
              * -----------------------------------------------------
              * 3. Appel du Document Service
