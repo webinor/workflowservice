@@ -4280,6 +4280,16 @@ private function confirmPhysicalDocuments(
         FILTER_VALIDATE_INT
     );
 
+        $currentUser = request()->get('user');
+
+        throw new Exception(json_encode($currentUser), 1);
+
+
+         $employeeId = $currentUser['employee_id'];
+                $userId = $currentUser['id'];
+                $roleId = $currentUser['role_id'];
+
+
     if ($documentId === false || $documentId === null || $documentId <= 0) {
         throw new \InvalidArgumentException(
             'Impossible de confirmer la transmission : identifiant du document invalide.'
@@ -4291,6 +4301,8 @@ private function confirmPhysicalDocuments(
         $documentData['actor_id'] ?? null,
         FILTER_VALIDATE_INT
     );
+
+
 
     if ($actorId === false || $actorId === null || $actorId <= 0) {
         throw new \InvalidArgumentException(

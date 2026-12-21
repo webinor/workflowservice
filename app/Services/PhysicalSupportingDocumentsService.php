@@ -29,7 +29,7 @@ class PhysicalSupportingDocumentsService
             '/'
         );
 
-        $this->endpoint = "/regularization-receipts/confirm-physical-transmission";
+        $this->endpoint = "/regularization-receipts/confirm-physical-transmission";//received_by_type
         
         // (string) config(
         //     'services.document_service.mark_physical_supporting_documents_received_path',
@@ -64,13 +64,21 @@ class PhysicalSupportingDocumentsService
         string $documentUuid,
         array $actor,
         string $source,
-        string $transactionTypeCode
+        string $transactionTypeCode,
+        ?string $endpoint = null
+
     ): array {
         $startedAt = microtime(true);
 
-        $url = $this->baseUrl
-            . "/$documentId/"
-            . ltrim($this->endpoint, '/');
+        // $url = $this->baseUrl
+        //     . "/$documentId/"
+        //     . ltrim($this->endpoint, '/');
+
+            $resolvedEndpoint = $endpoint ?? $this->endpoint;
+
+$url = $this->baseUrl
+    . "/$documentId/"
+    . ltrim($resolvedEndpoint, '/');
 
         $context = [
             'document_id' => $documentId,
@@ -136,7 +144,7 @@ class PhysicalSupportingDocumentsService
              */
             $http = Http::acceptJson()
                 ->asJson()
-                ->timeout(15);
+                ->timeout(20);
 
           $bearerToken = request()->bearerToken();
 $serviceToken = config('services.document_service.token');

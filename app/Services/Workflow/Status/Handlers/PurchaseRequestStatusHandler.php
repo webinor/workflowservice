@@ -159,7 +159,8 @@ class PurchaseRequestStatusHandler
                 $documentUuid,
                 $actor,
                 $source,
-                $transactionTypeCode
+                $transactionTypeCode,
+                '/purchase-receipts/confirm-physical-transmission'
             );
 
          throw new Exception(json_encode($result));
