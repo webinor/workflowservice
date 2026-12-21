@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -111,18 +112,37 @@ $url = $this->baseUrl
          * 2. Préparation de la requête HTTP
          * ---------------------------------------------------------
          */
+        // $payload = [
+        //     'document_id' => $documentId,
+        //     'document_uuid' => $documentUuid,
+
+        //     'received_by' => $actor['id'] ?? null,
+        //     'received_by_name' => $actor['name'] ?? null,
+        //     'received_by_type' => $actor['type'] ?? null,
+        //     'received_by_role' => $actor['role'] ?? null,
+
+        //     'source' => $source,
+        //     'transaction_type_code' => $transactionTypeCode,
+        // ];
+
         $payload = [
-            'document_id' => $documentId,
-            'document_uuid' => $documentUuid,
+    'document_id' => $documentId,
+    'document_uuid' => $documentUuid,
 
-            'received_by' => $actor['id'] ?? null,
-            'received_by_name' => $actor['name'] ?? null,
-            'received_by_type' => $actor['type'] ?? null,
-            'received_by_role' => $actor['role'] ?? null,
+    'received_by' => $actor['id'] ?? null,
+    'received_by_employee_id' => $actor['employee_id'] ?? null,
+    'received_by_role_id' => $actor['role_id'] ?? null,
 
-            'source' => $source,
-            'transaction_type_code' => $transactionTypeCode,
-        ];
+    'received_by_name' => $actor['name'] ?? null,
+    'received_by_type' => $actor['type'] ?? null,
+    'received_by_role' => $actor['role'] ?? null,
+    'received_by_department' => $actor['department'] ?? null,
+
+    'source' => $source,
+    'transaction_type_code' => $transactionTypeCode,
+];
+
+         throw new Exception(json_encode($payload));
 
         Log::info(
             '[PhysicalSupportingDocuments] Début de la confirmation de transmission.',
