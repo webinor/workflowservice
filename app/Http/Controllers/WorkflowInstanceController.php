@@ -711,7 +711,7 @@ class WorkflowInstanceController extends Controller
             $documentData
         );
 
-        throw new Exception(json_encode($reachableSteps));
+        throw new Exception(json_encode(collect($reachableSteps)->pluck('name')));
 
 
         if ($documentData['document_type']['name']== "Achat") {
