@@ -102,13 +102,16 @@ public function confirmPhysicalDocumentsBeforeBeneficiarySignature(
 
     /*
     |--------------------------------------------------------------------------
-    | Cette opération est spécifique aux fiches à régulariser.
+    | Cette opération est spécifique aux fiches à régulariser aux missions et aux achats
     |--------------------------------------------------------------------------
     */
 
-    if (!$handler instanceof RegularizationSheetStatusHandler) {
-        return null;
-    }
+    if (
+    !$handler instanceof RegularizationSheetStatusHandler &&
+    !$handler instanceof PurchaseRequestStatusHandler
+) {
+    return null;
+}
 
     return $handler->confirmPhysicalDocumentsBeforeBeneficiarySignature(
         $instanceStep,
