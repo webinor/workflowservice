@@ -4251,13 +4251,15 @@ protected function getNextStep(
         
     }
 
-    /**
+
+  
+/**
  * Confirme la transmission physique des justificatifs avant
  * la signature du bénéficiaire.
  *
- * Valide les identifiants du document et de l'acteur,
- * prépare les informations de l'acteur, puis délègue
- * la confirmation au gestionnaire de workflow.
+ * Récupère les informations de l'utilisateur connecté,
+ * valide les identifiants du document et délègue la confirmation
+ * au gestionnaire de workflow.
  *
  * @param mixed $currentStep
  * @param mixed $instance
@@ -4280,9 +4282,159 @@ private function confirmPhysicalDocuments(
         FILTER_VALIDATE_INT
     );
 
+    if ($documentId === false || $documentId === null || $documentId <= 0) {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : identifiant du document invalide.'
+        );
+    }
+
+    // 2. Valider l'UUID du document.
+    $documentUuid = $documentData['uuid'] ?? null;
+
+    if (
+        !is_string($documentUuid)
+        || trim($documentUuid) === ''
+        || !\Illuminate\Support\Str::isUuid($documentUuid)
+    ) {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : UUID du document invalide.'
+        );
+    }
+
+    // 3. Récupérer les informations de l'utilisateur connecté.
+    $currentUser = $request->get('user', []);
+
+    if (!is_array($currentUser) || empty($currentUser)) {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : utilisateur connecté introuvable.'
+        );
+    }
+
+    // 4. Récupérer et valider les identifiants.
+    $actorId = filter_var(
+        $currentUser['id'] ?? null,
+        FILTER_VALIDATE_INT
+    );
+
+    $employeeId = filter_var(
+        $currentUser['employee_id'] ?? null,
+        FILTER_VALIDATE_INT
+    );
+
+    $roleId = filter_var(
+        $currentUser['role_id'] ?? null,
+        FILTER_VALIDATE_INT
+    );
+
+    if ($actorId === false || $actorId === null || $actorId <= 0) {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : identifiant utilisateur invalide.'
+        );
+    }
+
+    if ($employeeId === false || $employeeId === null || $employeeId <= 0) {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : identifiant employé invalide.'
+        );
+    }
+
+    // 5. Récupérer les informations de l'employé.
+    $employee = $currentUser['employee'] ?? [];
+
+    $actorName = trim(
+        ($employee['nom'] ?? '') . ' ' .
+        ($employee['prenom'] ?? '')
+    );
+
+    if ($actorName === '') {
+        $actorName = 'Acteur #' . $actorId;
+    }
+
+    // 6. Récupérer le rôle et le poste organisationnel.
+    $actorRole = $currentUser['role_name'] ?? null;
+
+    $activePosition = $currentUser['employeeContext']['active_position'] ?? [];
+
+    $positionName = $activePosition['position']['name'] ?? null;
+
+    $jobTitle = $activePosition['display_job_title'] ?? null;
+
+    // Priorité au titre du poste, puis au poste organisationnel,
+    // puis au rôle applicatif.
+    $actorRole = is_string($jobTitle) && trim($jobTitle) !== ''
+        ? trim($jobTitle)
+        : (
+            is_string($positionName) && trim($positionName) !== ''
+                ? trim($positionName)
+                : $actorRole
+        );
+
+    // 7. Récupérer le type de l'acteur.
+    $actorType = $request->input('actor_type')
+        ?? $documentData['actor_type']
+        ?? null;
+
+    if (!is_string($actorType) || trim($actorType) === '') {
+        throw new \InvalidArgumentException(
+            'Impossible de confirmer la transmission : type de l’acteur manquant.'
+        );
+    }
+
+    // 8. Construire les informations de l'acteur.
+    $actor = [
+        'id' => $actorId,
+        'employee_id' => $employeeId,
+        'role_id' => $roleId ?: null,
+        'name' => $actorName,
+        'type' => trim($actorType),
+        'role' => $actorRole,
+        'department' => $activePosition['department']['name'] ?? null,
+    ];
+
+    // 9. Confirmer la transmission physique auprès du workflow.
+    return $this->workflowStatusManager
+        ->confirmPhysicalDocumentsBeforeBeneficiarySignature(
+            $currentStep,
+            $instance->document_type_relation_name,
+            $documentId,
+            $documentUuid,
+            $actor,
+            'WORKFLOW_CLOSURE'
+        );
+}
+
+    /**
+ * Confirme la transmission physique des justificatifs avant
+ * la signature du bénéficiaire.
+ *
+ * Valide les identifiants du document et de l'acteur,
+ * prépare les informations de l'acteur, puis délègue
+ * la confirmation au gestionnaire de workflow.
+ *
+ * @param mixed $currentStep
+ * @param mixed $instance
+ * @param array $documentData
+ * @param \Illuminate\Http\Request $request
+ *
+ * @return mixed
+ *
+ * @throws \InvalidArgumentException
+ */
+private function OldconfirmPhysicalDocuments(
+    $currentStep,
+    $instance,
+    array $documentData,
+    \Illuminate\Http\Request $request
+) {
+    // 1. Valider l'identifiant du document.
+    $documentId = filter_var(
+        $documentData['id'] ?? null,
+        FILTER_VALIDATE_INT
+    );
+
         $currentUser = request()->get('user');
 
-        throw new Exception(json_encode($currentUser), 1);
+        // throw new Exception(json_encode($currentUser), 1);
 
 
          $employeeId = $currentUser['employee_id'];
