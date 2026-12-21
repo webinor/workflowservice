@@ -118,7 +118,7 @@ class WorkflowInstanceResolverService
 
         $currentInstanceStep = $this->getCurrentStep($instance);
 
-        //   throw new \Exception(json_encode($currentInstanceStep), 1);
+          throw new \Exception(json_encode($currentInstanceStep), 1);
 
         if (!$currentInstanceStep) {
 
