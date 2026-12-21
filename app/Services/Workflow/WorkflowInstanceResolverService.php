@@ -45,7 +45,7 @@ public function getCurrentStep(
         ]);
 
     if ($instance->status === 'COMPLETE') {
-        return null;
+        // return null;
         return $query
             ->where('status', 'COMPLETE')
             ->orderByDesc('executed_at')
