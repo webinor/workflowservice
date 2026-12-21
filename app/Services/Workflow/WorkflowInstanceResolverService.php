@@ -49,9 +49,7 @@ public function getCurrentStep(
         return $query
             ->where('status', 'COMPLETE')
             ->orderByDesc('executed_at')
-             ->whereHas('workflowStep', function ($q) {
-            $q->where('is_archived_step', true);
-        })
+            ->orderByDesc('position')
             ->first();
     }
 
