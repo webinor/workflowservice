@@ -68,7 +68,7 @@ class WorkflowStatusManager
     }
 
     /**
- * Confirme la transmission des justificatifs physiques
+ * Confirme la transmission  des justificatifs physiques
  * avant la signature du bénéficiaire.
  *
  * Cette opération concerne uniquement les fiches

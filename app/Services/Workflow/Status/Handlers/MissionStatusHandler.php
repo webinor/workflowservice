@@ -41,7 +41,7 @@ class MissionStatusHandler
     }
 
     /**
-     * Confirme la transmission des justificatifs physiques
+     * Confirme la transmission  des justificatifs physiques
      * avant l'enregistrement de la signature du bénéficiaire.
      *
      * Règle métier :

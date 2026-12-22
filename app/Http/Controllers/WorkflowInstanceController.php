@@ -25,6 +25,7 @@ use App\Models\WorkflowStatusHistory;
 use App\Models\WorkflowStatusLabel;
 use App\Models\WorkflowStep;
 use App\Notifications\StepReminderNotification;
+use App\Services\CurrentActorResolver;
 use App\Services\Department\DepartmentServiceClient;
 use App\Services\Workflow\Event\WorkflowEventEngine;
 use App\Services\Workflow\Status\WorkflowStatusManager;
@@ -57,6 +58,10 @@ class WorkflowInstanceController extends Controller
 
     
 
+    protected CurrentActorResolver $actorResolver;
+
+
+
 
 
     public function __construct(
@@ -65,7 +70,9 @@ class WorkflowInstanceController extends Controller
     WorkflowStatusManager $workflowStatusManager,
         WorkflowCancellationService $workflowCancellationService,
         WorkflowStepCreationService $workflowStepCreationService,
-        WorkflowInstanceStepGenerator $workflowInstanceStepGenerator
+        WorkflowInstanceStepGenerator $workflowInstanceStepGenerator,
+        CurrentActorResolver $actorResolver
+        
         
     ) {
         $this->workflowInstanceService = $workflowInstanceService;
@@ -74,6 +81,7 @@ class WorkflowInstanceController extends Controller
          $this->workflowStatusManager = $workflowStatusManager;
          $this->workflowStepCreationService = $workflowStepCreationService;
          $this->workflowInstanceStepGenerator = $workflowInstanceStepGenerator;
+         $this->actorResolver = $actorResolver;
     }
 
     /**
@@ -4305,94 +4313,96 @@ private function confirmPhysicalDocuments(
     }
 
     // 3. Récupérer les informations de l'utilisateur connecté.
-    $currentUser = $request->get('user', []);
+    // $currentUser = $request->get('user', []);
 
-    if (!is_array($currentUser) || empty($currentUser)) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : utilisateur connecté introuvable.'
-        );
-    }
+    // if (!is_array($currentUser) || empty($currentUser)) {
+    //     throw new \InvalidArgumentException(
+    //         'Impossible de confirmer la transmission : utilisateur connecté introuvable.'
+    //     );
+    // }
 
-    // 4. Récupérer et valider les identifiants.
-    $actorId = filter_var(
-        $currentUser['id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
+    // // 4. Récupérer et valider les identifiants.
+    // $actorId = filter_var(
+    //     $currentUser['id'] ?? null,
+    //     FILTER_VALIDATE_INT
+    // );
 
-    $employeeId = filter_var(
-        $currentUser['employee_id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
+    // $employeeId = filter_var(
+    //     $currentUser['employee_id'] ?? null,
+    //     FILTER_VALIDATE_INT
+    // );
 
-    $roleId = filter_var(
-        $currentUser['role_id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
+    // $roleId = filter_var(
+    //     $currentUser['role_id'] ?? null,
+    //     FILTER_VALIDATE_INT
+    // );
 
-    if ($actorId === false || $actorId === null || $actorId <= 0) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : identifiant utilisateur invalide.'
-        );
-    }
+    // if ($actorId === false || $actorId === null || $actorId <= 0) {
+    //     throw new \InvalidArgumentException(
+    //         'Impossible de confirmer la transmission : identifiant utilisateur invalide.'
+    //     );
+    // }
 
-    if ($employeeId === false || $employeeId === null || $employeeId <= 0) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : identifiant employé invalide.'
-        );
-    }
+    // if ($employeeId === false || $employeeId === null || $employeeId <= 0) {
+    //     throw new \InvalidArgumentException(
+    //         'Impossible de confirmer la transmission : identifiant employé invalide.'
+    //     );
+    // }
 
-    // 5. Récupérer les informations de l'employé.
-    $employee = $currentUser['employee'] ?? [];
+    // // 5. Récupérer les informations de l'employé.
+    // $employee = $currentUser['employee'] ?? [];
 
-    $actorName = trim(
-        ($employee['nom'] ?? '') . ' ' .
-        ($employee['prenom'] ?? '')
-    );
+    // $actorName = trim(
+    //     ($employee['nom'] ?? '') . ' ' .
+    //     ($employee['prenom'] ?? '')
+    // );
 
-    if ($actorName === '') {
-        $actorName = 'Acteur #' . $actorId;
-    }
+    // if ($actorName === '') {
+    //     $actorName = 'Acteur #' . $actorId;
+    // }
 
-    // 6. Récupérer le rôle et le poste organisationnel.
-    $actorRole = $currentUser['role_name'] ?? null;
+    // // 6. Récupérer le rôle et le poste organisationnel.
+    // $actorRole = $currentUser['role_name'] ?? null;
 
-    $activePosition = $currentUser['employeeContext']['active_position'] ?? [];
+    // $activePosition = $currentUser['employeeContext']['active_position'] ?? [];
 
-    $positionName = $activePosition['position']['name'] ?? null;
+    // $positionName = $activePosition['position']['name'] ?? null;
 
-    $jobTitle = $activePosition['display_job_title'] ?? null;
+    // $jobTitle = $activePosition['display_job_title'] ?? null;
 
-    // Priorité au titre du poste, puis au poste organisationnel,
-    // puis au rôle applicatif.
-    $actorRole = is_string($jobTitle) && trim($jobTitle) !== ''
-        ? trim($jobTitle)
-        : (
-            is_string($positionName) && trim($positionName) !== ''
-                ? trim($positionName)
-                : $actorRole
-        );
+    // // Priorité au titre du poste, puis au poste organisationnel,
+    // // puis au rôle applicatif.
+    // $actorRole = is_string($jobTitle) && trim($jobTitle) !== ''
+    //     ? trim($jobTitle)
+    //     : (
+    //         is_string($positionName) && trim($positionName) !== ''
+    //             ? trim($positionName)
+    //             : $actorRole
+    //     );
 
-    // 7. Récupérer le type de l'acteur.
-    $actorType = $request->input('actor_type')
-        ?? $documentData['actor_type']
-        ?? null;
+    // // 7. Récupérer le type de l'acteur.
+    // $actorType = $request->input('actor_type')
+    //     ?? $documentData['actor_type']
+    //     ?? null;
 
-    if (!is_string($actorType) || trim($actorType) === '') {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : type de l’acteur manquant.'
-        );
-    }
+    // if (!is_string($actorType) || trim($actorType) === '') {
+    //     throw new \InvalidArgumentException(
+    //         'Impossible de confirmer la transmission : type de l’acteur manquant.'
+    //     );
+    // }
 
-    // 8. Construire les informations de l'acteur.
-    $actor = [
-        'id' => $actorId,
-        'employee_id' => $employeeId,
-        'role_id' => $roleId ?: null,
-        'name' => $actorName,
-        'type' => trim($actorType),
-        'role' => $actorRole,
-        'department' => $activePosition['department']['name'] ?? null,
-    ];
+    // // 8. Construire les informations de l'acteur.
+    // $actor = [
+    //     'id' => $actorId,
+    //     'employee_id' => $employeeId,
+    //     'role_id' => $roleId ?: null,
+    //     'name' => $actorName,
+    //     'type' => trim($actorType),
+    //     'role' => $actorRole,
+    //     'department' => $activePosition['department']['name'] ?? null,
+    // ];
+
+    $actor = $this->actorResolver->resolve($request, $documentData);
 
     // 9. Confirmer la transmission physique auprès du workflow.
     return $this->workflowStatusManager
@@ -4527,20 +4537,20 @@ private function OldconfirmPhysicalDocuments(
             // ]), 1);
 
     // 8. Confirmer la transmission physique auprès du workflow.
-    return $this->workflowStatusManager
-        ->confirmPhysicalDocumentsBeforeBeneficiarySignature(
-            $currentStep,
-            $instance->document_type_relation_name,
-            $documentId,
-            $documentUuid,
-            [
-                'id'   => $actorId,
-                'name' => $actorName,
-                'type' => trim($actorType),
-                'role' => $actorRole,
-            ],
-            'WORKFLOW_CLOSURE'
-        );
+    // return $this->workflowStatusManager
+    //     ->confirmPhysicalDocumenptsBeforeBeneficiarySignature(
+    //         $currentStep,
+    //         $instance->document_type_relation_name,
+    //         $documentId,
+    //         $documentUuid,
+    //         [
+    //             'id'   => $actorId,
+    //             'name' => $actorName,
+    //             'type' => trim($actorType),
+    //             'role' => $actorRole,
+    //         ],
+    //         'WORKFLOW_CLOSURE'
+    //     );
 }
 
     protected function findNextStep(
