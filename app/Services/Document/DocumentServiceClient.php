@@ -310,6 +310,8 @@ public function fetchDocuments(
 
     $response = Http::withToken($request->bearerToken())
         ->acceptJson()
+            ->asJson()
+    ->timeout(240)
         ->get($url, $queryParams);
 
     $httpDurationMs = round(
