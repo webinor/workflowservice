@@ -44,7 +44,7 @@ class FillDocumentUuid extends Command
                 ])
                     ->acceptJson()
                     ->get(
-                        config('services.document_service.base_url') . '/by-ids',
+                        config('services.document_service.base_url') . '/bpy-ids',
                         [
                             'from' => 'command',
                             'ids' => $documentIds,

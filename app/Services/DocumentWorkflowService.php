@@ -1964,7 +1964,7 @@ $query = $policy->apply(
         
     //     $response = Http::withToken($request->bearerToken())
     //         ->acceptJson()
-    //         ->get(config("services.document_service.base_url") . "/by-ids", [
+    //         ->get(config("services.document_service.base_url") . "/lby-ids", [
     //             "ids" => $documentIds->toArray(),
     //             "documentTypes" => $documentTypes,
     //             "filters" => $filters,

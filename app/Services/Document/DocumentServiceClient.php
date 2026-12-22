@@ -312,7 +312,8 @@ public function fetchDocuments(
         ->acceptJson()
             ->asJson()
     ->timeout(240)
-        ->get($url, $queryParams);
+        // ->get($url, $queryParams);
+        ->post($url, $queryParams);
 
     $httpDurationMs = round(
         (microtime(true) - $httpStart) * 1000,
