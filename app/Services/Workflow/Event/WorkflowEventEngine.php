@@ -114,15 +114,20 @@ if ($events->isEmpty()) {
     // throw new Exception(json_encode($events), 1);
 
 
-        foreach ($events as $actionStepEvent) {
+        foreach ($events as $transtion_or_action_step_event) {
 
-            $event = $actionStepEvent->event;
+            $event = $transtion_or_action_step_event->event;
+
+              $metadata = $transtion_or_action_step_event->context ?? [] ;
+
+    // throw new Exception(json_encode($metadata), 1);
 
             $this->executeEvent(
                 $event,
                 $documentUuid,
                 $instance,
-                $context
+                array_merge($context,$metadata)
+                // $context
             );
         }
     }
@@ -237,6 +242,9 @@ if ($events->isEmpty()) {
 
             $handlerClass =  app($handler->handler_class);
 
+          
+
+
 
             $result =
                 $handlerClass->execute(
@@ -248,6 +256,10 @@ if ($events->isEmpty()) {
                         $context
                     )
                 );
+
+
+    // throw new Exception(json_encode($result), 1);
+            
             
             
 

@@ -61,15 +61,28 @@ class UpdateRequestOrderStatusHandler implements WorkflowEventHandlerInterface
          * On transmet le contexte métier, pas le statut cible.
          * Le Document Service décide du statut à appliquer.
          */
-        $payload = [
+        // $payload = [
+        //     'document_uuid' => $documentUuid,
+        //     'workflow_instance_id' => isset($instance->id)
+        //         ? $instance->id
+        //         : null,
+        //     'workflow_instance_step_status' => $instance->status// $documentData['workflow_status']
+        //         ?? null,
+        //     'workflow_action' => "DOCUMENT_VALIDATED"// $documentData['workflow_action']
+        //         ?? null,
+        // ];
+
+          $payload = [
             'document_uuid' => $documentUuid,
             'workflow_instance_id' => isset($instance->id)
                 ? $instance->id
                 : null,
             'workflow_instance_step_status' => $instance->status// $documentData['workflow_status']
                 ?? null,
-            'workflow_action' => "DOCUMENT_VALIDATED"// $documentData['workflow_action']
+            'workflow_action' => $config['workflow_action'] ?? "DOCUMENT_VALIDATED"// $documentData['workflow_action']
                 ?? null,
+
+            'new_status' => $config['new_status']
         ];
 
         /*

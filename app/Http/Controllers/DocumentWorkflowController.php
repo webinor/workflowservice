@@ -97,57 +97,7 @@ class DocumentWorkflowController extends Controller
         ]);
     }
 
-    /**
-     * Retourne l'historique des validations pour un document
-     */
-    public function old_validationHistory($documentId, Request $request)
-    {
-        // Récupérer l'instance de workflow du document
-        $instance = WorkflowInstance::where(
-            "document_id",
-            $documentId
-        )->first();
-
-        if (!$instance) {
-            return response()->json(
-                [
-                    "success" => false,
-                    "message" =>
-                        "Aucune instance de workflow trouvée pour ce document.",
-                ],
-                404
-            );
-        }
-
-        // Récupérer les étapes complétées
-        $steps = $instance
-            ->instance_steps()
-            ->whereNotNull("executed_at")
-            ->orderBy("executed_at", "asc")
-            ->get();
-
-        $history = [];
-
-        foreach ($steps as $step) {
-            // Appel microservice utilisateur pour enrichir l'ID en nom
-            $userName = $this->getUserName(
-                $step->user_id,
-                $request->bearerToken()
-            );
-
-            $history[] = [
-                "step_name" => $step->workflowStep->name ?? "Inconnu",
-                "action" => $this->getActionLabel($step),
-                "user" => $userName,
-                "executed_at" => $step->executed_at,
-            ];
-        }
-
-        return response()->json([
-            "success" => true,
-            "data" => $history,
-        ]);
-    }
+   
 
     /**
      * Retourne un label lisible pour l'action effectuée

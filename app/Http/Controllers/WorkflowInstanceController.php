@@ -1122,14 +1122,9 @@ class WorkflowInstanceController extends Controller
                 // $roleIdsToNotify
             );
 
-            // return $roleIdsToNotify;
-        }
+             if ($transition !== null) {
 
-        //    throw new Exception(json_encode($roleIdsToNotify), 1);
-
-        DB::commit();
-
-        $userConnected = $request->get("user");
+             $userConnected = $request->get("user");
 
         $WorkflowEventEngine->handleActionStep(
             $documentData['uuid'],
@@ -1141,6 +1136,30 @@ class WorkflowInstanceController extends Controller
                 "transitionId" => $transition->id,
             ]
         );
+
+        //    throw new Exception(json_encode($firstStep), 1);
+
+}
+
+            // return $roleIdsToNotify;
+        }
+
+        //    throw new Exception(json_encode($roleIdsToNotify), 1);
+
+        DB::commit();
+
+        // $userConnected = $request->get("user");
+
+        // $WorkflowEventEngine->handleActionStep(
+        //     $documentData['uuid'],
+        //     $firstStep,
+        //     0,
+        //     [
+        //         "validatorId" => $userConnected["id"],
+        //         "actorId" => $documentData['actor_id'],
+        //         "transitionId" => $transition->id,
+        //     ]
+        // );
 
         return response()->json(
             $workflowInstance->load(["instance_steps"]),
@@ -2873,6 +2892,8 @@ protected function advanceWorkflowAfterStep(
          * =====================================================
          */
 
+        // throw new Exception($documentData['uuid'], 1);
+
         
 
         if ($documentData['uuid'] != "450a27f8-6ef5-43b5-9bd8-9ea5481ce3ac") {
@@ -2885,7 +2906,6 @@ protected function advanceWorkflowAfterStep(
             DB::commit();
 
 
-        // throw new Exception($documentData['uuid'], 1);
 
 
         }
@@ -3800,50 +3820,7 @@ protected function checkBlockingRules(
     ];
 }
 
-    protected function OldcheckBlockingRules(
-        WorkflowInstance $instance,
-        WorkflowInstanceStep $currentStep,
-        array $documentData
-    ) {
-        //: void
-        $blockingRules = WorkflowCondition::where(
-            "workflow_step_id",
-            $currentStep->workflow_step_id
-        )
-            ->where("condition_kind", "BLOCKING")
-            ->get();
-
-        //  throw new Exception(json_encode($blockingRules), 1);
-
-        foreach ($blockingRules as $rule) {
-            //  return
-
-            //  throw new Exception(json_encode($rule), 1);
-
-            $test = $this->evaluateCondition($rule, $documentData);
-
-            //  throw new Exception(json_encode($test), 1);
-
-
-            if (!$test) {
-                //  $test;
-                return [
-                    "isValid" => false,
-                    "data" => [
-                        "message" =>
-                            $rule->error_message ?? "Condition non satisfaite.",
-                        "required_type" => $rule->required_type,
-                    ],
-                ];
-
-                throw new \Exception(
-                    "Étape bloquée : Vous devez joindre l'engagement de ce document ({$rule->condition_type})"
-                );
-            }
-        }
-
-        return ["isValid" => true, "data" => ["message" => ""]];
-    }
+   
 
     protected function transitionConditionsAreSatisfied(
         WorkflowTransition $transition,
@@ -4416,142 +4393,7 @@ private function confirmPhysicalDocuments(
         );
 }
 
-    /**
- * Confirme la transmission physique des justificatifs avant
- * la signature du bénéficiaire.
- *
- * Valide les identifiants du document et de l'acteur,
- * prépare les informations de l'acteur, puis délègue
- * la confirmation au gestionnaire de workflow.
- *
- * @param mixed $currentStep
- * @param mixed $instance
- * @param array $documentData
- * @param \Illuminate\Http\Request $request
- *
- * @return mixed
- *
- * @throws \InvalidArgumentException
- */
-private function OldconfirmPhysicalDocuments(
-    $currentStep,
-    $instance,
-    array $documentData,
-    \Illuminate\Http\Request $request
-) {
-    // 1. Valider l'identifiant du document.
-    $documentId = filter_var(
-        $documentData['id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
-
-        $currentUser = request()->get('user');
-
-        // throw new Exception(json_encode($currentUser), 1);
-
-
-         $employeeId = $currentUser['employee_id'];
-                $userId = $currentUser['id'];
-                $roleId = $currentUser['role_id'];
-
-
-    if ($documentId === false || $documentId === null || $documentId <= 0) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : identifiant du document invalide.'
-        );
-    }
-
-    // 2. Valider l'identifiant de l'acteur.
-    $actorId = filter_var(
-        $documentData['actor_id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
-
-
-
-    if ($actorId === false || $actorId === null || $actorId <= 0) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : identifiant de l’acteur invalide.'
-        );
-    }
-
-    // 3. Valider l'UUID du document.
-    $documentUuid = $documentData['uuid'] ?? null;
-
-    if (
-        !is_string($documentUuid)
-        || trim($documentUuid) === ''
-        || !\Illuminate\Support\Str::isUuid($documentUuid)
-    ) {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : UUID du document invalide.'
-        );
-    }
-
-    // 4. Récupérer les informations de l'acteur.
-    $actorDetails = is_array($documentData['actor_details'] ?? null)
-        ? $documentData['actor_details']
-        : [];
-
-    // 5. Déterminer le rôle de l'acteur.
-    // Priorité à job_title, sinon au titre du poste organisationnel.
-    $jobTitle = $actorDetails['job_title'] ?? null;
-
-    $positionName = $actorDetails['organization']['position']['position']['name']
-        ?? null;
-
-    $actorRole = is_string($jobTitle) && trim($jobTitle) !== ''
-        ? trim($jobTitle)
-        : (
-            is_string($positionName) && trim($positionName) !== ''
-                ? trim($positionName)
-                : null
-        );
-
-    // 6. Construire le nom complet de l'acteur.
-    $actorName = trim(
-        ($actorDetails['nom'] ?? '') . ' ' .
-        ($actorDetails['prenom'] ?? '')
-    );
-
-    if ($actorName === '') {
-        $actorName = 'Acteur #' . $actorId;
-    }
-
-    // 7. Déterminer et valider le type de l'acteur.
-    $actorType = $request->actor_type
-        ?? $documentData['actor_type']
-        ?? null;
-
-    if (!is_string($actorType) || trim($actorType) === '') {
-        throw new \InvalidArgumentException(
-            'Impossible de confirmer la transmission : type de l’acteur manquant.'
-        );
-    }
-
-            // throw new Exception(json_encode([
-            //     'id'   => $actorId,
-            //     'name' => $actorName,
-            //     'type' => trim($actorType),
-            //     'role' => $actorRole,
-            // ]), 1);
-
-    // 8. Confirmer la transmission physique auprès du workflow.
-    // return $this->workflowStatusManager
-    //     ->confirmPhysicalDocumenptsBeforeBeneficiarySignature(
-    //         $currentStep,
-    //         $instance->document_type_relation_name,
-    //         $documentId,
-    //         $documentUuid,
-    //         [
-    //             'id'   => $actorId,
-    //             'name' => $actorName,
-    //             'type' => trim($actorType),
-    //             'role' => $actorRole,
-    //         ],
-    //         'WORKFLOW_CLOSURE'
-    //     );
-}
+  
 
     protected function findNextStep(
         $currentStep,

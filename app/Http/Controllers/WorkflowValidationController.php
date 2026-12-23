@@ -160,30 +160,7 @@ private function resolveFilterContext(
             'applyStatus' => false,
         ];
 }
-    private function OldresolveFilterContext(string $validationContext, array $filters): string
-{
-    $statut = $filters['statut'] ?? '';
-
-    $mapping = [
-        'TO_VALIDATE' => [
-            ''          => 'ALL_DOCUMENTS',
-            'ALL'          => 'ALL_DOCUMENTS',
-            'PENDING'   => 'PENDING',
-            'COMPLETE'  => 'COMPLETE',
-            'PAID_WAITING_CLOSURE'  => 'PAID_WAITING_CLOSURE',
-        ],
-
-        'MY_DOCUMENTS' => [
-            ''            => 'ALL_DOCUMENTS',
-            'ALL'            => 'ALL_DOCUMENTS',
-            'IN_PROGRESS' => 'IN_PROGRESS',
-            'COMPLETE'    => 'COMPLETE',
-        ],
-    ];
-
-    return $mapping[$validationContext][$statut] 
-        ?? 'ALL_DOCUMENTS';
-}
+   
 
 
     /**

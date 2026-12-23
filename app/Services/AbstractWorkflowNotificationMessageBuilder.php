@@ -119,38 +119,5 @@ protected function formatDuration($start, $end)
     return $days . ' jour' . ($days > 1 ? 's' : '');
 }
 
-protected function oldformatDuration($start, $end)
-{
-    if (!$start || !$end) {
-        return '-';
-    }
 
-    $interval = $start->diff($end);
-
-    $parts = [];
-
-    if ($interval->y > 0) {
-        $parts[] = $interval->y . ' an' . ($interval->y > 1 ? 's' : '');
-    }
-
-    if ($interval->m > 0) {
-        $parts[] = $interval->m . ' mois';
-    }
-
-    if ($interval->d > 0) {
-        $parts[] = $interval->d . ' jour' . ($interval->d > 1 ? 's' : '');
-    }
-
-    if ($interval->h > 0) {
-        $parts[] = $interval->h . ' h';
-    }
-
-    if ($interval->i > 0) {
-        $parts[] = $interval->i . ' min';
-    }
-
-    return empty($parts)
-        ? "Moins d'une minute"
-        : implode(' ', $parts);
-}
 }

@@ -24,6 +24,7 @@ class WorkflowTransitionEvent extends Model
     protected $casts = [
     // ...
     'is_active' => 'boolean',
+    'context' => 'array',
 ];
 
     public function transition(): BelongsTo
