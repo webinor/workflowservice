@@ -53,6 +53,9 @@ class WorkflowStepController extends Controller
             ->pluck("attachment_type_id")
             ->toArray();
 
+
+        
+
         $response = Http::withToken(request()->bearerToken())
             ->acceptJson()
             ->post(
@@ -80,6 +83,9 @@ class WorkflowStepController extends Controller
         $missingAttachmentTypes = $response->successful()
             ? $response->json()
             : [];
+
+            // throw new Exception(json_encode($missingAttachmentTypes), 1);
+        
 
         return response()->json($missingAttachmentTypes);
     }
