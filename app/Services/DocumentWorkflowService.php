@@ -143,6 +143,8 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
+
+
     $baseQuery = $this->buildWorkflowQuery(
         $validationContext
     );
@@ -213,6 +215,9 @@ public function getDocuments(
         $filterContext['applyRole']
     );
 
+    // throw new Exception(json_encode($documentIdsNotPaginated), 1);
+
+
     $logPerf('06_GET_DOCUMENT_IDS', [
         'workflow_results_count' => is_countable(
             $documentIdsNotPaginated
@@ -254,6 +259,9 @@ public function getDocuments(
         ->sortByDesc("id")
         ->values()
         ->all();
+
+    // throw new Exception(json_encode($flatDocuments), 1);
+    
 
     // throw new Exception(json_encode($flatDocuments), 1);
     
@@ -328,6 +336,8 @@ public function getDocuments(
         'workflow_instances_count' => $workflowInstances->count(),
     ]);
 
+
+
     /*
     |--------------------------------------------------------------------------
     | 11. Chargement des étapes de workflow
@@ -386,7 +396,7 @@ public function getDocuments(
         )
         ->values();
 
-    // throw new Exception(json_encode($flatDocuments), 1);
+    // throw new Exception(json_encode($filteredDocuments), 1);
     
 
     $logPerf('13_FILTER_CAN_VIEW', [
@@ -412,6 +422,9 @@ public function getDocuments(
             'authorized_ids_count' => $authorizedDocumentIds->count(),
         ]);
 
+    // throw new Exception(json_encode($filters), 1);
+
+
         $documentsCount = $this->documentClient->fetchDocuments(
             $authorizedDocumentIds,
             $document_type,
@@ -420,6 +433,8 @@ public function getDocuments(
             true,
             false
         );
+
+
 
         $logPerf('15_STATS_FETCH_DOCUMENTS');
 
@@ -444,6 +459,9 @@ public function getDocuments(
         ->filter()
         ->unique()
         ->values();
+
+    // throw new Exception(json_encode($authorizedDocumentIds), 1);
+
 
     $logPerf('14_PREPARE_AUTHORIZED_IDS', [
         'authorized_ids_count' => $authorizedDocumentIds->count(),

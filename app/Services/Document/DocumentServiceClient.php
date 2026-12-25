@@ -330,6 +330,8 @@ public function fetchDocuments(
 
     $decodedResponse = $response->json();
 
+    //  throw new Exception(json_encode($response->body()),  1);
+
 //     logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
 //     'status' => $response->status(),
 //     'decoded_type' => get_debug_type($decodedResponse),
