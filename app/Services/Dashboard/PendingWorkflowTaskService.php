@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Services\Dashboard;
+
+use App\Models\WorkflowInstanceStep;
+use App\Services\Dashboard\AssignmentRecipientService;
+use App\Services\Workflow\WorkflowDocumentDataService;
+use Exception;
+
+class PendingWorkflowTaskService
+{
+
+protected AssignmentRecipientService $recipientService;
+protected WorkflowDocumentDataService $documentDataService;
+
+
+public function __construct(
+    AssignmentRecipientService $recipientService,
+    WorkflowDocumentDataService $documentDataService
+
+) {
+    $this->recipientService = $recipientService;
+    $this->documentDataService = $documentDataService;
+}
+
+
+
+
+    public function OldgetPendingTasks(int $userId, array $roles)
+    {
+        return WorkflowInstanceStep::query()
+            ->where('status', 'PENDING')
+            ->whereHas('assignments', function ($query) use ($userId, $roles) {
+                $query
+                    ->where('decision', 'PENDING')
+                    ->where(function ($sub) use ($userId, $roles) {
+
+                        $sub->where('assigned_user_id', $userId);
+
+                        if (!empty($roles)) {
+                            $sub->orWhereIn('role_id', $roles);
+                        }
+                    });
+            })
+            ->with([
+                'workflowStep.workflow',
+                'workflowInstance',
+                'assignments' => function ($query) use ($userId, $roles) {
+                    $query
+                        ->where('decision', 'PENDING')
+                        ->where(function ($sub) use ($userId, $roles) {
+
+                            $sub->where('assigned_user_id', $userId);
+
+                            if (!empty($roles)) {
+                                $sub->orWhereIn('role_id', $roles);
+                            }
+                        });
+                },
+            ])
+            ->get();
+    }
+
+
+
+public function getPendingTasks(int $userId, array $roles)
+{
+    return WorkflowInstanceStep::query()
+        ->select([
+            'id',
+            'workflow_instance_id',
+            'workflow_step_id',
+            'status',
+            'position',
+        ])
+        ->where('status', 'PENDING')
+        ->whereHas('assignments', function ($query) use ($userId, $roles) {
+            $query->where('decision', 'PENDING')
+                ->where(function ($sub) use ($userId, $roles) {
+                    $sub->where('assigned_user_id', $userId);
+
+                    if (!empty($roles)) {
+                        $sub->orWhere(function ($roleQuery) use ($roles) {
+                            $roleQuery->whereNull('assigned_user_id')
+                                ->whereIn('role_id', $roles);
+                        });
+                    }
+                });
+        })
+        ->with([
+            'workflowStep:id,workflow_id,assignment_rule,assignment_mode,name,completion_rule',
+
+            'workflowStep.workflow:id,name,type',
+
+            'workflowInstance:id,workflow_id,document_id,document_uuid,document_type_id',
+
+            'assignments' => function ($query) use ($userId, $roles) {
+                $query->select([
+                    'id',
+                    'instance_step_id',
+                    'assigned_user_id',
+                    'role_id',
+                    'decision',
+                ])
+                ->where('decision', 'PENDING')
+                ->where(function ($sub) use ($userId, $roles) {
+                    $sub->where('assigned_user_id', $userId);
+
+                    if (!empty($roles)) {
+                        $sub->orWhere(function ($roleQuery) use ($roles) {
+                            $roleQuery->whereNull('assigned_user_id')
+                                ->whereIn('role_id', $roles);
+                        });
+                    }
+                });
+            },
+        ])
+        ->get();
+}
+
+
+
+
+
+    public function filterTasksForUser(
+    $tasks,
+    int $userId,
+    array $context = []
+) {
+    $filteredTasks = collect();
+
+    foreach ($tasks as $instanceStep) {
+
+    // throw new Exception("Error Processing Request", 1);
+    
+
+    
+
+        $workflowInstance = $instanceStep->workflowInstance;
+        $workflowStep = $instanceStep->workflowStep;
+
+
+        
+        
+        // if ($workflowInstance['document_uuid'] == "d549ac75-8666-41b1-b440-c3a52a853324") {
+        //     # code...
+        //     throw new Exception(json_encode($workflowInstance), 1);
+        // }
+
+          $documentData = $this->documentDataService->getDocumentDataForPendingTask($workflowInstance, request()->bearerToken());
+
+        
+
+
+
+
+      
+
+        $assignments = $instanceStep->assignments;
+
+        if ($assignments->isEmpty() || !$documentData) {
+        // throw new Exception(json_encode('vide'), 1);
+
+            // throw new Exception(json_encode('$documentData'), 1);
+
+
+            continue;
+        }
+
+        // throw new Exception(json_encode($assignments), 1);
+
+
+        foreach ($assignments as $assignment) {
+
+            $isRecipient = $this->recipientService->isRecipient(
+                $workflowStep,
+                $instanceStep,
+                $assignment,
+                $userId,
+                $documentData
+            );
+
+          if ($workflowInstance['document_uuid'] == "d549ac75-8666-41b1-b440-c3a52a853324") {
+            # code...
+            // throw new Exception(json_encode($isRecipient), 1);
+        }
+
+         
+
+            if ($isRecipient) {
+
+                $filteredTasks->push($instanceStep);
+
+                // Une assignation correspondante suffit
+                // pour retenir cette étape.
+                break;
+            }
+        }
+    }
+
+            // throw new Exception(json_encode($filteredTasks), 1);
+
+
+    return $filteredTasks
+        ->unique('id')
+        ->values();
+}
+
+}

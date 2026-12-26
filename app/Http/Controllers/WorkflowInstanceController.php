@@ -31,11 +31,13 @@ use App\Services\Workflow\Event\WorkflowEventEngine;
 use App\Services\Workflow\Status\WorkflowStatusManager;
 use App\Services\Workflow\WorkflowCancellationService;
 use App\Services\Workflow\WorkflowCompletionEvaluator;
+use App\Services\Workflow\WorkflowDocumentDataService;
 use App\Services\Workflow\WorkflowDynamicResolverService;
 use App\Services\Workflow\WorkflowInstanceResolverService;
 use App\Services\Workflow\WorkflowInstanceStepGenerator;
 use App\Services\Workflow\WorkflowPathResolverService;
 use App\Services\Workflow\WorkflowQuorumEvaluator;
+use App\Services\Workflow\WorkflowStepAssignmentResolver;
 use App\Services\Workflow\WorkflowStepCreationService;
 use App\Services\WorkflowInstanceService;
 use Carbon\Carbon;
@@ -55,10 +57,12 @@ class WorkflowInstanceController extends Controller
     protected WorkflowStatusManager $workflowStatusManager;
     protected WorkflowStepCreationService $workflowStepCreationService;
     protected WorkflowInstanceStepGenerator $workflowInstanceStepGenerator;
+    protected WorkflowStepAssignmentResolver $assignmentResolver;
 
     
 
     protected CurrentActorResolver $actorResolver;
+    protected WorkflowDocumentDataService $documentDataService;
 
 
 
@@ -71,7 +75,9 @@ class WorkflowInstanceController extends Controller
         WorkflowCancellationService $workflowCancellationService,
         WorkflowStepCreationService $workflowStepCreationService,
         WorkflowInstanceStepGenerator $workflowInstanceStepGenerator,
-        CurrentActorResolver $actorResolver
+        CurrentActorResolver $actorResolver,
+        WorkflowStepAssignmentResolver $assignmentResolver,
+        WorkflowDocumentDataService $documentDataService
         
         
     ) {
@@ -82,6 +88,9 @@ class WorkflowInstanceController extends Controller
          $this->workflowStepCreationService = $workflowStepCreationService;
          $this->workflowInstanceStepGenerator = $workflowInstanceStepGenerator;
          $this->actorResolver = $actorResolver;
+         $this->assignmentResolver = $assignmentResolver;
+         $this->documentDataService = $documentDataService;
+         
     }
 
     /**
@@ -590,7 +599,7 @@ class WorkflowInstanceController extends Controller
 
             $userId = $request->get("user")["id"];
 
-            // $documentData = $this->getDocumentData($instance, $request);
+            // $documentData = $this->documentDataService->getDocumentData($instance, $request);
 
             if (!$this->workflowInstanceService->cancelable($instance)) {
                 return response()->json(
@@ -693,7 +702,7 @@ class WorkflowInstanceController extends Controller
         // throw new Exception(json_encode($workflowInstance));
 
         
-        $documentData = $this->getDocumentData($workflowInstance, $request);
+        $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
         
         // throw new Exception(json_encode($documentData));
 
@@ -1056,7 +1065,7 @@ class WorkflowInstanceController extends Controller
 
         // foreach ($validated['steps'] as $index => $step) {
         foreach ($reachableSteps as $index => $step) {
-            $stepRoles = $this->getStepRolesIds(
+            $stepRoles = $this->assignmentResolver->resolve(
                 $step,
                 $userConnected,
                 $resolver,
@@ -1085,7 +1094,7 @@ class WorkflowInstanceController extends Controller
         // throw new Exception(json_encode(collect($reachableSteps)->pluck("name")));
         // throw new Exception(json_encode(collect($unreachableSteps)));
 
-        // $documentData = $this->getDocumentData($workflowInstance, $request);
+        // $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
 
         //  throw new Exception(json_encode($strict), 1);
 
@@ -1176,12 +1185,13 @@ class WorkflowInstanceController extends Controller
     }
 }
 
-    public function getStepRolesIds(
+    public function toDeletegetStepRolesIds(
         WorkflowStep $step,
         array $userConnected,
         WorkflowDynamicResolverService $resolver,
         array $documentData
     ): array {
+
         //   throw new Exception(($step["id"]), 1);
 
         if ($step["id"] == 230) {
@@ -1990,7 +2000,7 @@ protected function advanceWorkflowAfterStep(
         foreach ($reachableSteps as $stepDefinition) {
 
             $stepRolesByStepId[$stepDefinition->id] =
-                $this->getStepRolesIds(
+                $this->assignmentResolver->resolve(
                     $stepDefinition,
                     $user,
                     $resolver,
@@ -2227,119 +2237,119 @@ protected function advanceWorkflowAfterStep(
         //$this->info('Relances envoyées aux validateurs en retard.');
     }
 
-    public function getDocumentData(
-        WorkflowInstance $instance,
-        Request $request
-    ) {
-        $traceId = (string) Str::uuid();
+    // public function getDocumentData(
+    //     WorkflowInstance $instance,
+    //     Request $request
+    // ) {
+    //     $traceId = (string) Str::uuid();
 
-        $user = $request->get("user");
+    //     $user = $request->get("user");
 
-        // try {
-        Log::info("Workflow: récupération document START", [
-            "trace_id" => $traceId,
-            "workflow_instance_id" => $instance->id,
-            "document_uuid" => $instance->document_uuid,
-            "user_id" => $user["id"] ?? null,
-        ]);
+    //     // try {
+    //     Log::info("Workflow: récupération document START", [
+    //         "trace_id" => $traceId,
+    //         "workflow_instance_id" => $instance->id,
+    //         "document_uuid" => $instance->document_uuid,
+    //         "user_id" => $user["id"] ?? null,
+    //     ]);
 
-        //  throw new Exception(json_encode('$instance'));
+    //     //  throw new Exception(json_encode('$instance'));
 
-        // 🔥 APPEL SERVICE DOCUMENT
-        $response = Http::withToken($request->bearerToken())
-            ->acceptJson()
-            // ->timeout(10)
-            ->retry(3, 200)
-            ->get(
-                config("services.document_service.base_url") .
-                    "/{$instance->document_uuid}"
-            );
+    //     // 🔥 APPEL SERVICE DOCUMENT
+    //     $response = Http::withToken($request->bearerToken())
+    //         ->acceptJson()
+    //         // ->timeout(10)
+    //         ->retry(3, 200)
+    //         ->get(
+    //             config("services.document_service.base_url") .
+    //                 "/{$instance->document_uuid}"
+    //         );
 
-        //  throw new Exception(json_encode('$instance'));
+    //     //  throw new Exception(json_encode('$instance'));
 
-        if (!$response->successful()) {
-            Log::error("Workflow: échec récupération document", [
-                "trace_id" => $traceId,
-                "status" => $response->status(),
-                "response_body" => $response->body(),
-                "document_id" => $instance->document_id,
-            ]);
+    //     if (!$response->successful()) {
+    //         Log::error("Workflow: échec récupération document", [
+    //             "trace_id" => $traceId,
+    //             "status" => $response->status(),
+    //             "response_body" => $response->body(),
+    //             "document_id" => $instance->document_id,
+    //         ]);
 
-            throw new Exception(
-                "Impossible de récupérer le document (service error {$response->status()})"
-            );
-        }
+    //         throw new Exception(
+    //             "Impossible de récupérer le document (service error {$response->status()})"
+    //         );
+    //     }
 
-        //  throw new Exception("Récupération du document ok");
+    //     //  throw new Exception("Récupération du document ok");
 
-        $documentData = $response->json();
+    //     $documentData = $response->json();
 
-        $documentId = $documentData["id"];
+    //     $documentId = $documentData["id"];
 
-        $documentData["signatures"] = Signature::query()
-            ->where("document_id", $documentId)
-            ->with("signatureType")
-            ->get()
-            ->map(
-                fn($s) => [
-                    "signature_type_id" => $s->signatureType->id,
-                    "type" => $s->signatureType->code ?? "--",
-                    "label" => $s->signatureType->name ?? "--",
-                    "user_id" => $s->user_id,
-                    "signed_at" => $s->signed_at,
-                ]
-            )
-            ->toArray();
+    //     $documentData["signatures"] = Signature::query()
+    //         ->where("document_id", $documentId)
+    //         ->with("signatureType")
+    //         ->get()
+    //         ->map(
+    //             fn($s) => [
+    //                 "signature_type_id" => $s->signatureType->id,
+    //                 "type" => $s->signatureType->code ?? "--",
+    //                 "label" => $s->signatureType->name ?? "--",
+    //                 "user_id" => $s->user_id,
+    //                 "signed_at" => $s->signed_at,
+    //             ]
+    //         )
+    //         ->toArray();
 
-        // 🔥 Roles
-        $roles = collect($user["roles"] ?? [])
-            ->pluck("id")
-            ->toArray();
+    //     // 🔥 Roles
+    //     $roles = collect($user["roles"] ?? [])
+    //         ->pluck("id")
+    //         ->toArray();
 
-        // 🔥 Permissions normalisées
-        $permissions = collect($user["effective_permissions"] ?? [])
-            ->map(
-                fn($perm) => is_array($perm)
-                    ? $perm["id"] ?? ($perm["name"] ?? null)
-                    : $perm
-            )
-            ->filter()
-            ->unique()
-            ->values()
-            ->toArray();
+    //     // 🔥 Permissions normalisées
+    //     $permissions = collect($user["effective_permissions"] ?? [])
+    //         ->map(
+    //             fn($perm) => is_array($perm)
+    //                 ? $perm["id"] ?? ($perm["name"] ?? null)
+    //                 : $perm
+    //         )
+    //         ->filter()
+    //         ->unique()
+    //         ->values()
+    //         ->toArray();
 
-        // 🔥 Injection user context
-        $documentData["user"] = [
-            "id" => $user["id"] ?? null,
-            "roles" => $roles,
-            "permissions" => $permissions,
-        ];
+    //     // 🔥 Injection user context
+    //     $documentData["user"] = [
+    //         "id" => $user["id"] ?? null,
+    //         "roles" => $roles,
+    //         "permissions" => $permissions,
+    //     ];
 
-        Log::info("Workflow: récupération document SUCCESS", [
-            "trace_id" => $traceId,
-            "document_id" => $instance->document_id,
-        ]);
+    //     Log::info("Workflow: récupération document SUCCESS", [
+    //         "trace_id" => $traceId,
+    //         "document_id" => $instance->document_id,
+    //     ]);
 
-        return $documentData;
-        // } catch (Exception $e) {
+    //     return $documentData;
+    //     // } catch (Exception $e) {
 
-        //     Log::error(
-        //         "[WORKFLOW_SERVICE] Erreur lors de la récupération du document 1",
-        //         [
-        //             "document_id" => $instance->document_id,
-        //             // "message" => $e->getMessage(),
-        //             "trace_id" => $traceId,
-        //             "workflow_instance_id" => $instance->id,
-        //             "file" => $e->getFile(),
-        //             "line" => $e->getLine(),
-        //             "trace" => $e->getTraceAsString(),
-        //         ]
-        //     );
-        //     throw new Exception(
-        //         "Erreur lors de la récupération du document 2(trace: {$e->getMessage()})"
-        //     );
-        // }
-    }
+    //     //     Log::error(
+    //     //         "[WORKFLOW_SERVICE] Erreur lors de la récupération du document 1",
+    //     //         [
+    //     //             "document_id" => $instance->document_id,
+    //     //             // "message" => $e->getMessage(),
+    //     //             "trace_id" => $traceId,
+    //     //             "workflow_instance_id" => $instance->id,
+    //     //             "file" => $e->getFile(),
+    //     //             "line" => $e->getLine(),
+    //     //             "trace" => $e->getTraceAsString(),
+    //     //         ]
+    //     //     );
+    //     //     throw new Exception(
+    //     //         "Erreur lors de la récupération du document 2(trace: {$e->getMessage()})"
+    //     //     );
+    //     // }
+    // }
 
     private function hasPermission(
         int $userId,
@@ -2447,7 +2457,7 @@ protected function advanceWorkflowAfterStep(
                 );
             }
 
-            $documentData = $this->getDocumentData($instance, $request);
+            $documentData = $this->documentDataService->getDocumentData($instance, $request);
 
             //  throw new Exception(json_encode($documentData), 1);
 
@@ -2658,7 +2668,7 @@ protected function advanceWorkflowAfterStep(
          * =====================================================
          */
 
-        $documentData = $this->getDocumentData(
+        $documentData = $this->documentDataService->getDocumentData(
             $instance,
             $request
         );
@@ -2980,7 +2990,7 @@ protected function advanceWorkflowAfterStep(
             // DOCUMENT DATA
             // =====================================
 
-            $documentData = $this->getDocumentData($instance, $request);
+            $documentData = $this->documentDataService->getDocumentData($instance, $request);
 
             // =====================================
             // AVANCER LE WORKFLOW
@@ -3109,7 +3119,7 @@ protected function advanceWorkflowAfterStep(
                 $document_uuid
             )->firstOrFail();
 
-            $documentData = $this->getDocumentData($workflowInstance, $request);
+            $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
 
             $currentStep = $this->getFirstStepInstance($workflowInstance);
 

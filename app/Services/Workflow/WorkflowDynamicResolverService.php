@@ -5,6 +5,7 @@ namespace App\Services\Workflow;
 use App\Services\EffectiveResponsibilityService;
 use Exception;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class WorkflowDynamicResolverService
 {
@@ -233,6 +234,18 @@ public function resolveActor($document)
                 return ["userData" => $userData];
 
             case "SIGNATORY":
+
+
+                if (!isset($document["document_type_id"])) {
+                    
+        //               Log::error("Workflow: échec récupération document", [
+        //     "document_uuid" => $document['uuid'],
+        //     "response_body" => $response->body(),
+        // ]);
+                // throw new Exception(json_encode($document), 1);
+
+                
+                }
                 $response = Http::acceptJson()
                     ->withToken(request()->bearerToken())
                     ->get(
@@ -249,6 +262,11 @@ public function resolveActor($document)
                 if ($response->ok()) {
                     return $response->json("data");
                 }
+
+                 Log::error("Workflow: échec récupération document", [
+            "document_uuid" => $document['uuid'],
+            "response_body" => $response->body(),
+        ]);
 
                 throw new Exception(
                     json_encode($response->body(), JSON_PRETTY_PRINT),
@@ -392,8 +410,7 @@ public function resolveActor($document)
     }
 
     public function resolveExceptionalApprovers(
-    int $employeeId,
-    array $documentData
+    int $employeeId
 ): array {
     return $this->effectiveResponsibilityService
         ->getEmployeesWithResponsibility(
