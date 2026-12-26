@@ -599,7 +599,6 @@ class WorkflowInstanceController extends Controller
 
             $userId = $request->get("user")["id"];
 
-            // $documentData = $this->documentDataService->getDocumentData($instance, $request);
 
             if (!$this->workflowInstanceService->cancelable($instance)) {
                 return response()->json(
@@ -1094,7 +1093,6 @@ class WorkflowInstanceController extends Controller
         // throw new Exception(json_encode(collect($reachableSteps)->pluck("name")));
         // throw new Exception(json_encode(collect($unreachableSteps)));
 
-        // $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
 
         //  throw new Exception(json_encode($strict), 1);
 
@@ -2457,7 +2455,7 @@ protected function advanceWorkflowAfterStep(
                 );
             }
 
-            $documentData = $this->documentDataService->getDocumentData($instance, $request);
+            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken());
 
             //  throw new Exception(json_encode($documentData), 1);
 
@@ -2670,7 +2668,7 @@ protected function advanceWorkflowAfterStep(
 
         $documentData = $this->documentDataService->getDocumentData(
             $instance,
-            $request
+            $request->bearerToken()
         );
 
         /*
@@ -2990,7 +2988,7 @@ protected function advanceWorkflowAfterStep(
             // DOCUMENT DATA
             // =====================================
 
-            $documentData = $this->documentDataService->getDocumentData($instance, $request);
+            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken());
 
             // =====================================
             // AVANCER LE WORKFLOW
