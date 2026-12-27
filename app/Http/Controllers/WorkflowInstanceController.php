@@ -59,14 +59,8 @@ class WorkflowInstanceController extends Controller
     protected WorkflowInstanceStepGenerator $workflowInstanceStepGenerator;
     protected WorkflowStepAssignmentResolver $assignmentResolver;
 
-    
-
     protected CurrentActorResolver $actorResolver;
     protected WorkflowDocumentDataService $documentDataService;
-
-
-
-
 
     public function __construct(
         WorkflowInstanceService $workflowInstanceService,
@@ -2235,166 +2229,7 @@ protected function advanceWorkflowAfterStep(
         //$this->info('Relances envoyées aux validateurs en retard.');
     }
 
-    // public function getDocumentData(
-    //     WorkflowInstance $instance,
-    //     Request $request
-    // ) {
-    //     $traceId = (string) Str::uuid();
-
-    //     $user = $request->get("user");
-
-    //     // try {
-    //     Log::info("Workflow: récupération document START", [
-    //         "trace_id" => $traceId,
-    //         "workflow_instance_id" => $instance->id,
-    //         "document_uuid" => $instance->document_uuid,
-    //         "user_id" => $user["id"] ?? null,
-    //     ]);
-
-    //     //  throw new Exception(json_encode('$instance'));
-
-    //     // 🔥 APPEL SERVICE DOCUMENT
-    //     $response = Http::withToken($request->bearerToken())
-    //         ->acceptJson()
-    //         // ->timeout(10)
-    //         ->retry(3, 200)
-    //         ->get(
-    //             config("services.document_service.base_url") .
-    //                 "/{$instance->document_uuid}"
-    //         );
-
-    //     //  throw new Exception(json_encode('$instance'));
-
-    //     if (!$response->successful()) {
-    //         Log::error("Workflow: échec récupération document", [
-    //             "trace_id" => $traceId,
-    //             "status" => $response->status(),
-    //             "response_body" => $response->body(),
-    //             "document_id" => $instance->document_id,
-    //         ]);
-
-    //         throw new Exception(
-    //             "Impossible de récupérer le document (service error {$response->status()})"
-    //         );
-    //     }
-
-    //     //  throw new Exception("Récupération du document ok");
-
-    //     $documentData = $response->json();
-
-    //     $documentId = $documentData["id"];
-
-    //     $documentData["signatures"] = Signature::query()
-    //         ->where("document_id", $documentId)
-    //         ->with("signatureType")
-    //         ->get()
-    //         ->map(
-    //             fn($s) => [
-    //                 "signature_type_id" => $s->signatureType->id,
-    //                 "type" => $s->signatureType->code ?? "--",
-    //                 "label" => $s->signatureType->name ?? "--",
-    //                 "user_id" => $s->user_id,
-    //                 "signed_at" => $s->signed_at,
-    //             ]
-    //         )
-    //         ->toArray();
-
-    //     // 🔥 Roles
-    //     $roles = collect($user["roles"] ?? [])
-    //         ->pluck("id")
-    //         ->toArray();
-
-    //     // 🔥 Permissions normalisées
-    //     $permissions = collect($user["effective_permissions"] ?? [])
-    //         ->map(
-    //             fn($perm) => is_array($perm)
-    //                 ? $perm["id"] ?? ($perm["name"] ?? null)
-    //                 : $perm
-    //         )
-    //         ->filter()
-    //         ->unique()
-    //         ->values()
-    //         ->toArray();
-
-    //     // 🔥 Injection user context
-    //     $documentData["user"] = [
-    //         "id" => $user["id"] ?? null,
-    //         "roles" => $roles,
-    //         "permissions" => $permissions,
-    //     ];
-
-    //     Log::info("Workflow: récupération document SUCCESS", [
-    //         "trace_id" => $traceId,
-    //         "document_id" => $instance->document_id,
-    //     ]);
-
-    //     return $documentData;
-    //     // } catch (Exception $e) {
-
-    //     //     Log::error(
-    //     //         "[WORKFLOW_SERVICE] Erreur lors de la récupération du document 1",
-    //     //         [
-    //     //             "document_id" => $instance->document_id,
-    //     //             // "message" => $e->getMessage(),
-    //     //             "trace_id" => $traceId,
-    //     //             "workflow_instance_id" => $instance->id,
-    //     //             "file" => $e->getFile(),
-    //     //             "line" => $e->getLine(),
-    //     //             "trace" => $e->getTraceAsString(),
-    //     //         ]
-    //     //     );
-    //     //     throw new Exception(
-    //     //         "Erreur lors de la récupération du document 2(trace: {$e->getMessage()})"
-    //     //     );
-    //     // }
-    // }
-
-    private function hasPermission(
-        int $userId,
-        string $action,
-        string $resourceType,
-        string $resourceId,
-        $folderId = null
-    ) {
-        //$documentTypeId = 8;// $this->getDocumentType($documentId);
-
-        $url = config("services.user_service.base_url") . "/permissions/check";
-        $response = Http::withHeaders($this->gatewayHeaders())->get($url, [
-            "userId" => $userId,
-            "resourceType" => $resourceType,
-            "resourceId" => $resourceId,
-            "action" => $action,
-            "folderId" => $folderId,
-        ]);
-
-        if (!$response->successful()) {
-            throw new Exception(
-                json_encode([
-                    "error" =>
-                        "Erreur lors de la recuperation de la permission",
-                    "url" => $url,
-                    "userId" => $userId,
-                    "status" => $response->body(),
-                ]),
-                1
-            );
-
-            return response()->json(
-                [
-                    "error" =>
-                        "Erreur lors de la recuperation de la permission",
-                    "url" => $url,
-                    "status" => $response->status(),
-                    "body" => $response->body(),
-                ],
-                $response->status()
-            );
-        }
-
-        $permissionData = $response->json();
-
-        return $permissionData["allowed"];
-    }
+  
 
     public function getCurrentWorkflowInstance($documentId): WorkflowInstance
     {
@@ -3064,18 +2899,7 @@ protected function advanceWorkflowAfterStep(
         array $documentData
     ): void {
 
-    // $this->executeAfterCommit(
-    //             $instance,
-    //             $currentStep,
-    //             $nextStep,
-    //             $roleIdsToNotify,
-    //             $request,
-    //             $user,
-    //             $documentUuid,
-    //             $actionStepId,
-    //             $WorkflowEventEngine,
-    //             $documentData
-    //         );
+  
 
         DB::afterCommit(function () use (
             $instance,
@@ -3331,16 +3155,6 @@ protected function advanceWorkflowAfterStep(
             DB::commit();
 
 
-//                $workflowEventEngine->handleEvent(
-//     $documentUuid,
-//     "DOCUMENT_RETURNED",
-//     $currentStep,
-//      [
-//         "comment" => $request->get("comment"),
-//         "target_step_id" => $targetStep->id,
-//         "validator_id" => $user["id"]
-//     ]
-// );
 
 
             /**
@@ -3464,15 +3278,6 @@ protected function advanceWorkflowAfterStep(
 
             DB::commit();
 
-//               $workflowEventEngine->handleEvent(
-//         $documentUuid,
-//         "DOCUMENT_REJECTED",
-//         $currentStep,
-//         [
-//             "comment" => $request->get("comment"),
-//             "validator_id" => $userConnected["id"]
-//         ]
-// );
 
                 DB::afterCommit(function () use ( $request, $workflowEventEngine , $documentUuid, $currentStep, $userConnected) {
              
@@ -4297,96 +4102,6 @@ private function confirmPhysicalDocuments(
         );
     }
 
-    // 3. Récupérer les informations de l'utilisateur connecté.
-    // $currentUser = $request->get('user', []);
-
-    // if (!is_array($currentUser) || empty($currentUser)) {
-    //     throw new \InvalidArgumentException(
-    //         'Impossible de confirmer la transmission : utilisateur connecté introuvable.'
-    //     );
-    // }
-
-    // // 4. Récupérer et valider les identifiants.
-    // $actorId = filter_var(
-    //     $currentUser['id'] ?? null,
-    //     FILTER_VALIDATE_INT
-    // );
-
-    // $employeeId = filter_var(
-    //     $currentUser['employee_id'] ?? null,
-    //     FILTER_VALIDATE_INT
-    // );
-
-    // $roleId = filter_var(
-    //     $currentUser['role_id'] ?? null,
-    //     FILTER_VALIDATE_INT
-    // );
-
-    // if ($actorId === false || $actorId === null || $actorId <= 0) {
-    //     throw new \InvalidArgumentException(
-    //         'Impossible de confirmer la transmission : identifiant utilisateur invalide.'
-    //     );
-    // }
-
-    // if ($employeeId === false || $employeeId === null || $employeeId <= 0) {
-    //     throw new \InvalidArgumentException(
-    //         'Impossible de confirmer la transmission : identifiant employé invalide.'
-    //     );
-    // }
-
-    // // 5. Récupérer les informations de l'employé.
-    // $employee = $currentUser['employee'] ?? [];
-
-    // $actorName = trim(
-    //     ($employee['nom'] ?? '') . ' ' .
-    //     ($employee['prenom'] ?? '')
-    // );
-
-    // if ($actorName === '') {
-    //     $actorName = 'Acteur #' . $actorId;
-    // }
-
-    // // 6. Récupérer le rôle et le poste organisationnel.
-    // $actorRole = $currentUser['role_name'] ?? null;
-
-    // $activePosition = $currentUser['employeeContext']['active_position'] ?? [];
-
-    // $positionName = $activePosition['position']['name'] ?? null;
-
-    // $jobTitle = $activePosition['display_job_title'] ?? null;
-
-    // // Priorité au titre du poste, puis au poste organisationnel,
-    // // puis au rôle applicatif.
-    // $actorRole = is_string($jobTitle) && trim($jobTitle) !== ''
-    //     ? trim($jobTitle)
-    //     : (
-    //         is_string($positionName) && trim($positionName) !== ''
-    //             ? trim($positionName)
-    //             : $actorRole
-    //     );
-
-    // // 7. Récupérer le type de l'acteur.
-    // $actorType = $request->input('actor_type')
-    //     ?? $documentData['actor_type']
-    //     ?? null;
-
-    // if (!is_string($actorType) || trim($actorType) === '') {
-    //     throw new \InvalidArgumentException(
-    //         'Impossible de confirmer la transmission : type de l’acteur manquant.'
-    //     );
-    // }
-
-    // // 8. Construire les informations de l'acteur.
-    // $actor = [
-    //     'id' => $actorId,
-    //     'employee_id' => $employeeId,
-    //     'role_id' => $roleId ?: null,
-    //     'name' => $actorName,
-    //     'type' => trim($actorType),
-    //     'role' => $actorRole,
-    //     'department' => $activePosition['department']['name'] ?? null,
-    // ];
-
     $actor = $this->actorResolver->resolve($request, $documentData);
 
     // 9. Confirmer la transmission physique auprès du workflow.
@@ -4437,37 +4152,6 @@ private function confirmPhysicalDocuments(
             }
         }
 
-        // foreach ($pathTransitions as $transition) {
-
-        //     $conditions = $transition->conditions;
-
-        //     // Les conditions d'une même transition doivent être toutes vraies
-        //     $valid = true;
-
-        // // throw new Exception(json_encode($conditions->pluck('workflow_transition.name')), 1);
-        // // throw new Exception(json_encode($conditions), 1);
-
-        //     foreach ($conditions as $condition) {
-
-        //         if (!$this->evaluateCondition($condition, $documentData)) {
-
-        //             $valid = false;
-        //             break;
-        //         }
-        //         else{
-        //             // throw new Exception(json_encode($condition->value), 1);
-        //         }
-        //     }
-
-        //     if ($valid) {
-
-        //      throw new Exception(json_encode($condition->value), 1);
-
-        //         //  throw new Exception(json_encode($transition), 1);
-
-        //         return $transition->toStep;
-        //     }
-        // }
 
         // 2. Sinon prendre la transition par défaut
         $defaultTransition = WorkflowTransition::whereDoesntHave(

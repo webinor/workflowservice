@@ -60,8 +60,6 @@ class WorkflowValidationController extends Controller
         $currentPage = $request->query("currentPage" , 1);
         $per_page = $request->query("per_page" , 10);
         $isStat = (bool)$request->query("isStat" , 0);
-        // $filterContext = $request->query("filterContext", "");
-        // $filterContext = $filters["statut"];
 
         $filterContext = $this->resolveFilterContext(
         $validationContext,

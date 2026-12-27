@@ -200,6 +200,7 @@ class DocumentServiceClient
             "{$url}/types-by-ids",
             [
                 "ids" => $documentUuids,
+                "forVisibility" => true,
             ]
         );
 
@@ -286,23 +287,13 @@ public function fetchDocuments(
     ?array $filters,
     Request $request,
     bool $isStat = false,
-    bool $shouldEnrich = true
+    bool $shouldEnrich = true,
+    bool $shouldEnrichBatch = false
 ): array {
 
-    // Début de la mesure globale de la méthode.
-    $methodStart = microtime(true);
-
-    logger()->info('FETCH DOCUMENTS - INPUT', [
-    'type' => get_debug_type($documentIds),
-    'class' => is_object($documentIds)
-        ? get_class($documentIds)
-        : null,
-    'first_item_type' => $documentIds instanceof \Illuminate\Support\Collection
-        ? get_debug_type($documentIds->first())
-        : null,
-]);
-
-    $ids = $documentIds->toArray();
+    $ids = $documentIds instanceof \Illuminate\Support\Collection
+        ? $documentIds->all()
+        : (array) $documentIds;
 
     $url = config("services.document_service.base_url") . "/by-ids";
 
@@ -311,121 +302,30 @@ public function fetchDocuments(
         "documentTypes" => $documentTypes,
         "filters" => $filters,
         "shouldEnrich" => $shouldEnrich,
-        "shouldEnrichBatch" => true,
+        "shouldEnrichBatch" => $shouldEnrichBatch,
         "isStat" => $isStat,
     ];
 
-    /*
-     * On conserve les informations utiles au diagnostic,
-     * sans journaliser les identifiants ni les filtres complets.
-     */
-    logger()->info("DOCUMENT CLIENT - REQUETE BY IDS", [
-        "url" => $url,
-        "ids_count" => count($ids),
-        "document_types" => $documentTypes,
-        "filters_count" => is_array($filters)
-            ? count($filters)
-            : 0,
-        "filter_keys" => is_array($filters)
-            ? array_keys($filters)
-            : [],
-        "is_stat" => $isStat,
-        "should_enrich" => $shouldEnrich,
-    ]);
-
-    /*
-     * Étape 1 : mesurer l'appel HTTP.
-     *
-     * Cette durée comprend notamment l'envoi de la requête,
-     * le traitement côté serveur et la réception de la réponse.
-     */
-    $httpStart = microtime(true);
-
     $response = Http::withToken($request->bearerToken())
         ->acceptJson()
-            ->asJson()
-    ->timeout(240)
-        // ->get($url, $queryParams);
+        ->asJson()
+        ->timeout(240)
         ->post($url, $queryParams);
-
-    $httpDurationMs = round(
-        (microtime(true) - $httpStart) * 1000,
-        2
-    );
-
-    /*
-     * Étape 2 : mesurer le décodage JSON.
-     *
-     * On décode la réponse une seule fois afin d'éviter
-     * de répéter inutilement cet appel dans les logs et le retour.
-     */
-    $decodeStart = microtime(true);
 
     $decodedResponse = $response->json();
 
-    //  throw new Exception(json_encode($response->body()),  1);
-
-//     logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
-//     'status' => $response->status(),
-//     'decoded_type' => get_debug_type($decodedResponse),
-//     'decoded_class' => is_object($decodedResponse)
-//         ? get_class($decodedResponse)
-//         : null,
-//     'first_item_type' => is_array($decodedResponse)
-//         ? get_debug_type(reset($decodedResponse))
-//         : null,
-//     'first_item_class' => is_array($decodedResponse) && is_object(reset($decodedResponse))
-//         ? get_class(reset($decodedResponse))
-//         : null,
-// ]);
-
-logger()->info('DOCUMENT SERVICE - FIRST ITEM', [
-    'first_item' => $decodedResponse[0] ?? null,
-    'first_item_keys' => isset($decodedResponse[0]) && is_array($decodedResponse[0])
-        ? array_keys($decodedResponse[0])
-        : [],
-]);
-
-    $decodeDurationMs = round(
-        (microtime(true) - $decodeStart) * 1000,
-        2
-    );
-
-    $totalDurationMs = round(
-        (microtime(true) - $methodStart) * 1000,
-        2
-    );
-
-    /*
-     * Étape 3 : journaliser les mesures.
-     *
-     * Ne pas journaliser le corps complet de la réponse :
-     * il peut contenir des informations personnelles ou financières.
-     */
-    logger()->info("DOCUMENT CLIENT - PERF BY IDS", [
-        "http_status" => $response->status(),
-        "content_type" => $response->header("Content-Type"),
-
-        "ids_count" => count($ids),
-        "document_types" => $documentTypes,
-
-        "http_duration_ms" => $httpDurationMs,
-        "json_decode_duration_ms" => $decodeDurationMs,
-        "total_duration_ms" => $totalDurationMs,
-
-        "response_count" => is_countable($decodedResponse)
+    logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
+        'status' => $response->status(),
+        'response_type' => get_debug_type($decodedResponse),
+        'items_count' => is_array($decodedResponse)
             ? count($decodedResponse)
-            : null,
-
-        "response_size_bytes" => strlen($response->body()),
-
-        "is_stat" => $isStat,
-        "should_enrich" => $shouldEnrich,
+            : 0,
+        'first_item_keys' => isset($decodedResponse[0])
+            && is_array($decodedResponse[0])
+                ? array_keys($decodedResponse[0])
+                : [],
     ]);
 
-    /*
-     * Étape 4 : conserver le comportement existant.
-     */
     if ($response->ok()) {
         return $decodedResponse;
     }
@@ -434,6 +334,85 @@ logger()->info('DOCUMENT SERVICE - FIRST ITEM', [
         json_encode($response->body()),
         1
     );
+}
+
+
+public function StablefetchDocuments(
+    $documentIds,
+    array $documentTypes,
+    ?array $filters,
+    Request $request,
+    bool $isStat = false,
+    bool $shouldEnrich = true
+    ): array {
+
+            // Début de la mesure globale de la méthode.
+           
+
+            // $ids = $documentIds->toArray();
+            $ids = $documentIds instanceof \Illuminate\Support\Collection
+            ? $documentIds->all()
+            : (array) $documentIds;
+
+            $url = config("services.document_service.base_url") . "/by-ids";
+
+            $queryParams = [
+                "ids" => $ids,
+                "documentTypes" => $documentTypes,
+                "filters" => $filters,
+                "shouldEnrich" => $shouldEnrich,
+                "shouldEnrichBatch" => true,
+                "isStat" => $isStat,
+            ];
+
+
+            /*
+            * Étape 1 : mesurer l'appel HTTP.
+            *
+            * Cette durée comprend notamment l'envoi de la requête,
+            * le traitement côté serveur et la réception de la réponse.
+            */
+         
+            $response = Http::withToken($request->bearerToken())
+                ->acceptJson()
+                    ->asJson()
+            ->timeout(240)
+                // ->get($url, $queryParams);
+                ->post($url, $queryParams);
+
+
+            /*
+            * Étape 2 : mesurer le décodage JSON.
+            *
+            * On décode la réponse une seule fois afin d'éviter
+            * de répéter inutilement cet appel dans les logs et le retour.
+            */
+
+            $decodedResponse = $response->json();
+
+            //  throw new Exception(json_encode($response->body()),  1);
+
+            logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
+    'status' => $response->status(),
+    'response_type' => get_debug_type($decodedResponse),
+    'first_item_keys' => isset($decodedResponse[0]) && is_array($decodedResponse[0])
+        ? array_keys($decodedResponse[0])
+        : [],
+]);
+       
+
+
+            /*
+            * Étape 4 : conserver le comportement existant.
+            */
+            if ($response->ok()) {
+                return $decodedResponse;
+            }
+
+            throw new Exception(
+                json_encode($response->body()),
+                1
+            );
 }
 
    
