@@ -245,6 +245,39 @@ class DocumentServiceClient
     return $response;
 }
 
+/**
+ * =========================================
+ * Récupérer les documents dont l'utilisateur
+ * est propriétaire ou bénéficiaire
+ * =========================================
+ */
+public function getOwnedOrBeneficiaryDocuments(
+    int $userId,
+    ?int $employeeId = null
+): array {
+
+    $url = config('services.document_service.base_url')
+        . '/documents/owned-or-beneficiary';
+
+    $response = Http::withToken(request()->bearerToken())
+        ->acceptJson()
+        ->asJson()
+        ->timeout(60)
+        ->post($url, [
+            'user_id' => $userId,
+            'employee_id' => $employeeId,
+        ]);
+
+    if (!$response->successful()) {
+        throw new Exception(
+            'DocumentService error: ' . $response->body(),
+            $response->status()
+        );
+    }
+
+    return $response->json('data') ?? [];
+}
+
 
 
 public function fetchDocuments(
