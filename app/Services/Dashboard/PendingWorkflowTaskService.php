@@ -239,11 +239,17 @@ public function filterTasksForUser(
 
             $employeeId = (int) ($context['actor_id'] ?? 0);
 
-            if ($this->isOwnerOrBeneficiary(
+            $isOwnerOrBeneficiary = $this->isOwnerOrBeneficiary(
                 $documentData,
                 $userId,
                 $employeeId
-            )) {
+            );
+
+            if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
+            throw new Exception(json_encode($isOwnerOrBeneficiary), 1);
+            
+        }
+            if ($isOwnerOrBeneficiary) {
                 $filteredTasks->push($instanceStep);
             }
 
