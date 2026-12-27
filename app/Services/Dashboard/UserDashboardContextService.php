@@ -101,9 +101,9 @@ class UserDashboardContextService
         $context
     );
 
-    $uuids = $mySubmittedTasks->pluck('workflowInstance.document_uuid');
+    // $uuids = $mySubmittedTasks->pluck('workflowInstance.document_uuid');
 
-        throw new Exception(json_encode($uuids), 1);
+        // throw new Exception(json_encode($uuids), 1);
 
 
 
