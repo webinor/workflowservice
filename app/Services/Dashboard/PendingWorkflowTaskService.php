@@ -147,7 +147,79 @@ public function getMySubmittedTasks(int $userId, array $roles)
 
 
 
-    public function filterTasksForUser(
+public function filterTasksForUser(
+    $tasks,
+    int $userId,
+    array $context = []
+) {
+    $filteredTasks = collect();
+
+    // Cache local : une seule récupération par document
+    $documentDataCache = [];
+
+    $token = request()->bearerToken();
+
+    foreach ($tasks as $instanceStep) {
+
+        $workflowInstance = $instanceStep->workflowInstance;
+        $workflowStep = $instanceStep->workflowStep;
+
+        $assignments = $instanceStep->assignments;
+
+        if (!$workflowInstance || !$workflowStep || $assignments->isEmpty()) {
+            continue;
+        }
+
+        // Identification du document
+        $documentUuid = $workflowInstance->document_uuid;
+
+        if (!$documentUuid) {
+            continue;
+        }
+
+        /*
+         * Récupération des données du document :
+         * uniquement lors de la première rencontre.
+         */
+        if (!array_key_exists($documentUuid, $documentDataCache)) {
+
+            $documentDataCache[$documentUuid] =
+                $this->documentDataService->getDocumentDataForPendingTask(
+                    $workflowInstance,
+                    $token
+                );
+        }
+
+        // Réutilisation des données déjà récupérées
+        $documentData = $documentDataCache[$documentUuid];
+
+        if (!$documentData) {
+            continue;
+        }
+
+        foreach ($assignments as $assignment) {
+
+            $isRecipient = $this->recipientService->isRecipient(
+                $workflowStep,
+                $instanceStep,
+                $assignment,
+                $userId,
+                $documentData
+            );
+
+            if ($isRecipient) {
+                $filteredTasks->push($instanceStep);
+                break;
+            }
+        }
+    }
+
+    return $filteredTasks
+        ->unique('id')
+        ->values();
+}
+
+    public function OldfilterTasksForUser(
     $tasks,
     int $userId,
     array $context = []

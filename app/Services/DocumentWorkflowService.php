@@ -378,7 +378,7 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
-    // throw new Exception(json_encode($flatDocuments), 1);
+    throw new Exception(json_encode($documentIds), 1);
 
 
     $filteredDocuments = collect($flatDocuments)
