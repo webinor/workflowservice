@@ -78,7 +78,12 @@ class DashboardWorkflowDataService
 
                 return [
                     'document_type' => $documentType,
-                    'count' => $steps->count(),
+                    // 'count' => $steps->count(),
+                    'count' => $steps
+    ->pluck('workflowInstance.document_uuid')
+    ->filter()
+    ->unique()
+    ->count(),
                 ];
             })
             ->filter()

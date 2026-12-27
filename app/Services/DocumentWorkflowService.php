@@ -378,6 +378,9 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
+    // throw new Exception(json_encode($flatDocuments), 1);
+
+
     $filteredDocuments = collect($flatDocuments)
         ->filter(
             fn($doc) => $this->canView(
@@ -1971,38 +1974,6 @@ $query = $policy->apply(
         ];
     }
 
-    // protected function fetchDocuments(
-    //     $documentIds,
-    //     array $documentTypes,
-    //     ?array $filters,
-    //     Request $request,
-    //     bool $isStat=false,
-    //     bool $shouldEnrich = true
-    // ): array {
-        
-    //     $response = Http::withToken($request->bearerToken())
-    //         ->acceptJson()
-    //         ->get(config("services.document_service.base_url") . "/lby-ids", [
-    //             "ids" => $documentIds->toArray(),
-    //             "documentTypes" => $documentTypes,
-    //             "filters" => $filters,
-    //             "shouldEnrich" => $shouldEnrich,
-    //             "isStat"=>$isStat
-    //         ]);
-
-       
-
-    //     if ($response->ok()) {
-
-    //     // throw new Exception(json_encode($response->json()[0]), 1);
-
-    //         return $response->json();
-    //     } else {
-    //         throw new Exception(json_encode($response->body()), 1);
-    //     }
-
-    //     // return $response->ok() ? $response->json() : [];
-    // }
 
     protected function getPermissions(
         array $documents,
@@ -2256,11 +2227,15 @@ $query = $policy->apply(
 ] ?? null;
 
 
-    // throw new Exception(json_encode($perm), 1);
+    // throw new Exception(json_encode($doc['id']), 1);//1677
 
 
 
 if (!$perm) {
+
+    // throw new Exception(json_encode($doc['id']), 1);//1677
+
+
     return false;
 }
 
@@ -2289,6 +2264,13 @@ if (!$perm) {
         return $isOwner || $isActor;
     }
 
+    // throw new Exception(json_encode($doc['id']), 1);//1677
+
+    // if ($doc['id'] == 1677) {
+    //        throw new Exception(json_encode($doc['id']), 1);//1677
+
+    // }
+
     // throw new Exception(json_encode($context), 1);
 
     /*
@@ -2313,8 +2295,8 @@ if (!$perm) {
     $isDocAssistance = isset($doc['child_type']) && $doc['child_type'] == "ASSISTANCE";
 
  
+    
 
-        // throw new Exception(json_encode($canViewFinancialDocYaounde), 1);
         // throw new Exception(json_encode($currentUserContext['assignmentContext']), 1);
         
 
@@ -2393,6 +2375,8 @@ foreach ($steps as $instanceStep) {
 }
 
 
+
+
     /*
     |--------------------------------------------------------------------------
     | Responsibilities
@@ -2434,25 +2418,8 @@ foreach ($steps as $instanceStep) {
         return false;
     }
 
-    // throw new Exception(json_encode($currentDocTypeSlug), 1);
-
-
-
-
-
-//        $beneficiaryIsFromYaounde = $doc['actor_details']['assignment_place'] == "YAOUNDE";
-//     $beneficiaryIsFromDouala = $doc['actor_details']['assignment_place'] == "DOUALA";
-//     $beneficiaryIsFromKribi = $doc['actor_details']['assignment_place'] == "KRIBI";
-
-//     // $currentUserCanViewFinancialDocYaounde = 
-//     $canViewFinancialDocYaounde = (bool) data_get(
-//     $currentUserContext,
-//     'assignmentContext.canViewFinancialDocYaounde',
-//     false
-// );
-
-
-        // throw new Exception(json_encode($currentDocTypeSlug), 1);
+    
+    
 
      
         
@@ -2466,26 +2433,12 @@ foreach ($steps as $instanceStep) {
         trim((string) data_get($doc, 'actor_details.assignment_place', ''))
     );
 
-      $actor_details =  data_get($doc, 'actor_details', []);
-
-      $canViewFinancialDocYaounde =  (bool) data_get(
-                $currentUserContext,
-                'assignmentContext.canViewFinancialDocYaounde',
-                false
-            );
 
         
     // throw new Exception(json_encode($doc), 1);
 
 
     if ($assignmentPlace == "YAOUNDE") {
-
-    
-    // throw new Exception(json_encode($assignmentPlace), 1);
-    // throw new Exception(json_encode($canViewFinancialDocYaounde), 1);
-    // throw new Exception(json_encode($currentUserContext), 1);
-    
-    
         
     
     }
@@ -2532,20 +2485,6 @@ return false;
 
 
 
-    /*
-    |--------------------------------------------------------------------------
-    | Permissions
-    |--------------------------------------------------------------------------
-    */
-
-    // $perm = $permissionsByDocType[
-    //     $doc["document_type_id"]
-    // ] ?? null;
-
-    // if (!$perm) {
-    //     return false;
-    // }
-
     $permissions = $perm["permissions"];
 
      $isUserFromPurchaseService = in_array(
@@ -2566,35 +2505,7 @@ return false;
     
     }
 
-// throw new Exception($permissions["view_all"], 1);
-
-
-    // /*
-    // |--------------------------------------------------------------------------
-    // | Owner / Actor
-    // |--------------------------------------------------------------------------
-    // */
-
-    // $isOwner = $doc["created_by"] === $userId;
-
-    // $isActor =
-    //     $doc["actor_type"] === "EMPLOYEE" &&
-    //     $doc["actor_id"] === $employeeId;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Department
-    |--------------------------------------------------------------------------
-    */
-    // $start = microtime(true);
-
-    // $isSameDepartment = //true;
     
-    // $this->checkSameDepartment(
-    //     $doc["actor_id"],
-    //     $employeeId
-    // );
     $actorId = $doc["actor_id"] ?? null;
 
     $isSameDepartment = $actorId !== null
@@ -2640,6 +2551,8 @@ return false;
             ||
             $permissions["view_all"];
     }
+
+    
 
 
     /*

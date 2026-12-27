@@ -16,6 +16,12 @@ return [
         'SIGNATORY' => 'VALIDATION',
         'OLDSIGNATORY' => 'VALIDATION',
         'DIRECT_MANAGER' => 'VALIDATION',
+        'PURCHASE_SERVICE' => 'VALIDATION',
+        'OPERATOR' => 'VALIDATION'
     ],
 
 ];
+
+//  $uuids = $tasks->pluck('workflowInstance.document_uuid');
+
+//         throw new Exception(json_encode($uuids), 1);

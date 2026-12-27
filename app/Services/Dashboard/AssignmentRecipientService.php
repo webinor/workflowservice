@@ -69,7 +69,7 @@ class AssignmentRecipientService
             $documentData
         );
 
-         if ($documentData['uuid'] == "d549ac75-8666-41b1-b440-c3a52a853324") {
+         if ($documentData['uuid'] == "d6de10f2-4feb-40d0-b940-33331b108e8f") {
             # code...
             // throw new Exception(json_encode($resolvedUsers), 1);
         }
@@ -86,6 +86,8 @@ class AssignmentRecipientService
     });
 
    
+            // return $isRecipient;
+
 
 if (!$isRecipient) {
     $isRecipient = in_array(

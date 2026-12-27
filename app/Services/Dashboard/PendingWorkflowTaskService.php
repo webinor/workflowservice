@@ -26,41 +26,6 @@ public function __construct(
 
 
 
-    public function OldgetPendingTasks(int $userId, array $roles)
-    {
-        return WorkflowInstanceStep::query()
-            ->where('status', 'PENDING')
-            ->whereHas('assignments', function ($query) use ($userId, $roles) {
-                $query
-                    ->where('decision', 'PENDING')
-                    ->where(function ($sub) use ($userId, $roles) {
-
-                        $sub->where('assigned_user_id', $userId);
-
-                        if (!empty($roles)) {
-                            $sub->orWhereIn('role_id', $roles);
-                        }
-                    });
-            })
-            ->with([
-                'workflowStep.workflow',
-                'workflowInstance',
-                'assignments' => function ($query) use ($userId, $roles) {
-                    $query
-                        ->where('decision', 'PENDING')
-                        ->where(function ($sub) use ($userId, $roles) {
-
-                            $sub->where('assigned_user_id', $userId);
-
-                            if (!empty($roles)) {
-                                $sub->orWhereIn('role_id', $roles);
-                            }
-                        });
-                },
-            ])
-            ->get();
-    }
-
 
 
 public function getPendingTasks(int $userId, array $roles)
@@ -118,7 +83,67 @@ public function getPendingTasks(int $userId, array $roles)
         ->get();
 }
 
+public function getMySubmittedTasks(int $userId, array $roles)
+{
+    $personalActionRules = collect(
+        config('workflow.assignment_rule_categories', [])
+    )
+        ->filter(function ($category) {
+            return $category === 'PERSONAL_ACTION';
+        })
+        ->keys()
+        ->values()
+        ->all();
 
+    return WorkflowInstanceStep::query()
+        ->select([
+            'id',
+            'workflow_instance_id',
+            'workflow_step_id',
+            'status',
+            'position',
+        ])
+        ->whereHas('workflowStep', function ($query) use ($personalActionRules) {
+            $query->whereIn('assignment_rule', $personalActionRules);
+        })
+        ->whereHas('assignments', function ($query) use ($userId, $roles) {
+            $query->where(function ($sub) use ($userId, $roles) {
+                $sub->where('user_id', $userId);
+
+                if (!empty($roles)) {
+                    $sub->orWhere(function ($roleQuery) use ($roles) {
+                        $roleQuery//->whereNull('assigned_user_id')
+                            ->whereIn('role_id', $roles);
+                    });
+                }
+            });
+        })
+        ->with([
+            'workflowStep:id,workflow_id,assignment_rule,assignment_mode,name,completion_rule',
+            'workflowStep.workflow:id,name,type',
+            'workflowInstance:id,workflow_id,document_id,document_uuid,document_type_id',
+            'assignments' => function ($query) use ($userId, $roles) {
+                $query->select([
+                    'id',
+                    'instance_step_id',
+                    'assigned_user_id',
+                    'role_id',
+                    'decision',
+                ])
+                ->where(function ($sub) use ($userId, $roles) {
+                    $sub->where('assigned_user_id', $userId);
+
+                    if (!empty($roles)) {
+                        $sub->orWhere(function ($roleQuery) use ($roles) {
+                            $roleQuery->whereNull('assigned_user_id')
+                                ->whereIn('role_id', $roles);
+                        });
+                    }
+                });
+            },
+        ])
+        ->get();
+}
 
 
 
@@ -142,7 +167,7 @@ public function getPendingTasks(int $userId, array $roles)
 
         
         
-        // if ($workflowInstance['document_uuid'] == "d549ac75-8666-41b1-b440-c3a52a853324") {
+        // if ($workflowInstance['document_uuid'] == "d6de10f2-4feb-40d0-b940-33331b108e8f") {
         //     # code...
         //     throw new Exception(json_encode($workflowInstance), 1);
         // }
@@ -180,8 +205,7 @@ public function getPendingTasks(int $userId, array $roles)
                 $documentData
             );
 
-          if ($workflowInstance['document_uuid'] == "d549ac75-8666-41b1-b440-c3a52a853324") {
-            # code...
+          if ($workflowInstance['document_uuid'] == "c61c3c4d-46c5-43bf-8d70-354e0d92dbb7") {
             // throw new Exception(json_encode($isRecipient), 1);
         }
 

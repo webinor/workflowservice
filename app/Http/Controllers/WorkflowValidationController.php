@@ -64,8 +64,8 @@ class WorkflowValidationController extends Controller
         // $filterContext = $filters["statut"];
 
         $filterContext = $this->resolveFilterContext(
-    $validationContext,
-    $filters
+        $validationContext,
+        $filters
 );
 
         return $this->documentWorkflowService->getDocuments(
