@@ -378,7 +378,7 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
-    throw new Exception(json_encode($documentIds->count()), 1);
+    // throw new Exception(json_encode($documentIds->count()), 1);
 
 
     $filteredDocuments = collect($flatDocuments)
@@ -399,7 +399,7 @@ public function getDocuments(
         )
         ->values();
 
-    // throw new Exception(json_encode($filteredDocuments), 1);
+    throw new Exception(json_encode($filteredDocuments), 1);
     
 
     $logPerf('13_FILTER_CAN_VIEW', [
