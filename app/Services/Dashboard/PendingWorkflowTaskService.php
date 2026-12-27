@@ -109,8 +109,8 @@ public function getMySubmittedTasks(int $userId, array $roles)
             'position',
         ])
         ->whereHas('workflowInstance', function ($query) {
-            $query->where('status', 'PENDING')
-            ->where('document_type_relation_name' , 'regularization_sheet');
+            $query->where('status', 'PENDING');
+            // ->where('document_type_relation_name' , 'regularization_sheet');
         })
         ->whereHas('workflowStep', function ($query) use ($personalActionRules) {
             $query->whereIn('assignment_rule', $personalActionRules);
