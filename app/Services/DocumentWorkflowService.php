@@ -658,7 +658,7 @@ public function getDocuments(
 $documents = $this->documentClient->fetchDocuments(
     $filteredDocumentIds,
     $document_type,
-    [],
+    $filters,//    [],
     $request,
     false,
     true,
