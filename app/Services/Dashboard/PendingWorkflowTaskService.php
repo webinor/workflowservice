@@ -169,6 +169,24 @@ public function filterTasksForUser(
 
     $token = request()->bearerToken();
 
+
+    /*
+     * Récupération unique des documents dont l'utilisateur
+     * est propriétaire ou bénéficiaire.
+     */
+    $employeeId = ($context['actor_type'] ?? null) === 'EMPLOYEE'
+        ? (int) ($context['actor_id'] ?? 0)
+        : null;
+
+    $documents = $this->documentServiceClient
+        ->getOwnedOrBeneficiaryDocuments(
+            $userId,
+            $employeeId
+        );
+
+    // Indexation par UUID.
+    $documentsByUuid = collect($documents)->keyBy('uuid');
+
     foreach ($tasks as $instanceStep) {
 
         $workflowInstance = $instanceStep->workflowInstance;
@@ -206,18 +224,7 @@ public function filterTasksForUser(
             continue;
         }
 
-        $documents = $this->documentServiceClient
-    ->getOwnedOrBeneficiaryDocuments(
-        (int) $context['user_id'],
-        ($context['actor_type'] ?? null) === 'EMPLOYEE'
-            ? (int) $context['actor_id']
-            : null
-    );
-
-
-// Indexation par UUID pour éviter de parcourir toute la collection à chaque fois.
-$documentsByUuid = collect($documents)->keyBy('uuid');
-
+        
             // throw new Exception(json_encode($documents), 1);
 
        
@@ -256,7 +263,7 @@ $documentsByUuid = collect($documents)->keyBy('uuid');
     }
 
     continue;
-    
+
         }
 
         // Les validations nécessitent une affectation
