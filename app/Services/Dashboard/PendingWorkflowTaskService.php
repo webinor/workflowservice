@@ -183,7 +183,7 @@ public function filterTasksForUser(
         
         }
 
-        if (!$workflowInstance || !$workflowStep || $assignments->isEmpty()) {
+        if (!$workflowInstance || !$workflowStep) {
 
         // if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
             // throw new Exception(json_encode($workflowStep), 1);
@@ -249,6 +249,11 @@ public function filterTasksForUser(
 
             continue;
         }
+
+        // Les validations nécessitent une affectation
+if ($assignments->isEmpty()) {
+    continue;
+}
 
         // Traitement habituel des tâches de validation
         foreach ($assignments as $assignment) {
