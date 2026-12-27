@@ -38,6 +38,7 @@ class DashboardDocumentFilterService
             ['city' => $city],
             $request,
             false,
+            false,
             false
         );
 
