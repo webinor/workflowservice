@@ -88,7 +88,11 @@ class UserDashboardContextService
      
 // $uuids = $mySubmittedTasks->pluck('workflowInstance.document_uuid');
 
-        throw new Exception(json_encode($mySubmittedTasks->count()), 1);
+        throw new Exception(json_encode($mySubmittedTasks
+        ->pluck('workflowInstance.document_uuid')
+        ->filter()
+        ->unique()
+        ->count()), 1);
 
     // Identification des destinataires réels
     $mySubmittedTasks = $this->taskService->filterTasksForUser(
