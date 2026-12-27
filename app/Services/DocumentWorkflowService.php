@@ -2264,17 +2264,18 @@ if (!$perm) {
     |--------------------------------------------------------------------------
     */
 
+    if ($isOwner) {
+
+           throw new Exception(json_encode($doc['id']), 1);//1677
+
+    }
   
 
     if ($context === "MY_DOCUMENTS") {
         return $isOwner || $isActor;
     }
 
-       if ($isOwner) {
-
-           throw new Exception(json_encode($doc['id']), 1);//1677
-
-    }
+     
 
     // throw new Exception(json_encode($doc['id']), 1);//1677
 
