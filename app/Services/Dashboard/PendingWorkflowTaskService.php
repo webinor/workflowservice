@@ -156,166 +156,203 @@ public function getMySubmittedTasks(int $userId, array $roles)
 }
 
 
-
 public function filterTasksForUser(
     $tasks,
     int $userId,
     array $context = []
 ) {
-    $filteredTasks = collect();
+    $tasks = collect($tasks);
 
-    // Cache local : une seule récupération par document
-    $documentDataCache = [];
-
-    $token = request()->bearerToken();
-
+    if ($tasks->isEmpty()) {
+        return collect();
+    }
 
     /*
-     * Récupération unique des documents dont l'utilisateur
-     * est propriétaire ou bénéficiaire.
+     * 1. Récupérer l'identifiant de l'employé connecté.
      */
-    $employeeId = ($context['actor_type'] ?? null) === 'EMPLOYEE'
-        ? (int) ($context['actor_id'] ?? 0)
-        : null;
+    $employeeId = (
+        ($context['actor_type'] ?? null) === 'EMPLOYEE'
+    ) ? (int) ($context['actor_id'] ?? 0) : 0;
 
-    $documents = $this->documentServiceClient
-        ->getOwnedOrBeneficiaryDocuments(
-            $userId,
-            $employeeId
-        );
+    /*
+     * 2. Identifier les règles PERSONAL_ACTION.
+     */
+    $personalActionRules = collect(
+        config('workflow.assignment_rule_categories', [])
+    )
+        ->filter(function ($category) {
+            return $category === 'PERSONAL_ACTION';
+        })
+        ->keys()
+        ->values()
+        ->all();
 
-    // Indexation par UUID.
-    $documentsByUuid = collect($documents)->keyBy('uuid');
+    /*
+     * 3. Récupérer les UUID des documents.
+     */
+    $documentUuids = $tasks
+        ->map(function ($instanceStep) {
+            return optional($instanceStep->workflowInstance)
+                ->document_uuid;
+        })
+        ->filter()
+        ->unique()
+        ->values()
+        ->toArray();
+
+    /*
+     * 4. Récupération batch des documents.
+     *
+     * Un seul appel pour l'ensemble des tâches.
+     */
+    $documentsData = [];
+
+    if (!empty($documentUuids)) {
+
+        $batchResult = $this->documentDataService
+            ->getDocumentsDataForPendingTasks(
+                $documentUuids,
+                request()->bearerToken()
+            );
+
+        $documentsData = $batchResult ?? [];
+    }
+
+    // throw new Exception(json_encode($documentsData), 1);
+    
+
+    /*
+     * 5. Filtrage des tâches.
+     */
+    $filteredTasks = collect();
 
     foreach ($tasks as $instanceStep) {
 
         $workflowInstance = $instanceStep->workflowInstance;
         $workflowStep = $instanceStep->workflowStep;
 
-        $assignments = $instanceStep->assignments;
-
-        // if ($workflowInstance) {
-
-        //   if ($workflowInstance->document_uuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-        //     throw new Exception(json_encode($instanceStep), 1);
-        //     throw new Exception(json_encode($workflowInstance), 1);
-        //     throw new Exception(json_encode($workflowInstance), 1);
-            
-        // }
-            
-        
-        // }
-
         if (!$workflowInstance || !$workflowStep) {
-
-        // if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-            // throw new Exception(json_encode($workflowStep), 1);
-            
-        // }
             continue;
         }
 
-        // Identification du document
         $documentUuid = $workflowInstance->document_uuid;
 
-        
+        $documentData = $documentsData[$documentUuid] ?? [];
 
-        if (!$documentUuid) {
-            continue;
-        }
-
-        
-            // throw new Exception(json_encode($documents), 1);
-
-       
-
-        $assignmentRule = optional($workflowStep)->assignment_rule;
-
-        $category = config(
-            'workflow.assignment_rule_categories.' . $assignmentRule
+        $assignmentRule = strtoupper(
+            (string) $workflowStep->assignment_rule
         );
 
-        // if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-        //     throw new Exception(json_encode("Debut du test"), 1);
-            
-        // }
+        $assignments = collect($instanceStep->assignments);
 
-        if ($category === 'PERSONAL_ACTION') { // Recherche directe du document correspondant à cette étape.
-    $documentData = $documentsByUuid->get($documentUuid);
-
-    if (!$documentData) {
-        continue;
-    }
-
-    // Si le Document Service retourne un objet plutôt qu'un tableau.
-    if (is_object($documentData)) {
-        $documentData = (array) $documentData;
-    }
-
-    $isOwnerOrBeneficiary = $this->isOwnerOrBeneficiary(
-        $documentData,
-        $userId,
-        (int) ($context['actor_id'] ?? 0)
-    );
-
-    if ($isOwnerOrBeneficiary) {
-        $filteredTasks->push($instanceStep);
-    }
-
-    continue;
-
-        }
-
-        // Les validations nécessitent une affectation
-if ($assignments->isEmpty()) {
-    continue;
-}
-
-
- /*
-         * Récupération des données du document :
-         * uniquement lors de la première rencontre.
+        /*
+         * 6. Traitement des actions personnelles.
+         *
+         * Le créateur ou le bénéficiaire peut consulter
+         * les tâches relevant d'une action personnelle.
          */
-        if (!array_key_exists($documentUuid, $documentDataCache)) {
+        if (in_array($assignmentRule, $personalActionRules, true)) {
 
-            $documentDataCache[$documentUuid] =
-                $this->documentDataService->getDocumentDataForPendingTask(
-                    $workflowInstance,
-                    $token
-                );
-        }
+            if (
+                !empty($documentData)
+                && $this->isOwnerOrBeneficiary(
+                    $documentData,
+                    $userId,
+                    $employeeId
+                )
+            ) {
+                $filteredTasks->push($instanceStep);
+            }
 
-        // Réutilisation des données déjà récupérées
-        $documentData = $documentDataCache[$documentUuid];
-
-      
-
-
-        if (!$documentData) {
             continue;
         }
 
+        /*
+         * 7. Les étapes sans affectation.
+         *
+         * Elles restent accessibles au propriétaire
+         * ou au bénéficiaire du document.
+         */
+        if ($assignments->isEmpty()) {
 
-
-
-        // Traitement habituel des tâches de validation
-        foreach ($assignments as $assignment) {
-
-            $isRecipient = $this->recipientService->isRecipient(
-                $workflowStep,
-                $instanceStep,
-                $assignment,
-                $userId,
-                $documentData
-            );
-
-            if ($isRecipient) {
+            if (
+                !empty($documentData)
+                && $this->isOwnerOrBeneficiary(
+                    $documentData,
+                    $userId,
+                    $employeeId
+                )
+            ) {
                 $filteredTasks->push($instanceStep);
-                break;
             }
+
+            continue;
+        }
+
+        /*
+         * 8. Affectations nominatives.
+         *
+         * Aucun appel au résolveur dynamique nécessaire.
+         */
+        $hasDirectAssignment = $assignments->contains(
+            function ($assignment) use ($userId) {
+                return !is_null($assignment->assigned_user_id)
+                    && (int) $assignment->assigned_user_id === $userId;
+            }
+        );
+
+        if ($hasDirectAssignment) {
+            $filteredTasks->push($instanceStep);
+            continue;
+        }
+
+        /*
+         * 9. Ne conserver que les affectations par rôle.
+         */
+        $roleAssignments = $assignments->filter(
+            function ($assignment) {
+                return //is_null($assignment->assigned_user_id)
+                     !is_null($assignment->role_id);
+            }
+        );
+
+        if ($roleAssignments->isEmpty()) {
+            continue;
+        }
+
+        /*
+         * 10. Vérifier si la règle nécessite les données
+         * du document pour sa résolution dynamique.
+         */
+        if ($this->requiresDocumentData($workflowStep)) {
+
+            if (empty($documentData)) {
+                continue;
+            }
+
+        } else {
+            $documentData = [];
+        }
+
+        /*
+         * 11. Résoudre toutes les affectations en une fois.
+         */
+        $isRecipient = $this->recipientService->isStepRecipient(
+            $workflowStep,
+            $instanceStep,
+            $roleAssignments,
+            $userId,
+            $documentData
+        );
+
+        if ($isRecipient) {
+            $filteredTasks->push($instanceStep);
         }
     }
 
+    /*
+     * 12. Éviter les doublons.
+     */
     return $filteredTasks
         ->unique('id')
         ->values();
@@ -338,87 +375,40 @@ private function isOwnerOrBeneficiary(
     return $isOwner || $isBeneficiary;
 }
 
-    public function OldfilterTasksForUser(
-    $tasks,
-    int $userId,
-    array $context = []
-) {
-    $filteredTasks = collect();
 
-    foreach ($tasks as $instanceStep) {
+private function requiresDocumentData($workflowStep): bool
+{
+    $assignmentMode = strtoupper(
+        (string) $workflowStep->assignment_mode
+    );
 
-    // throw new Exception("Error Processing Request", 1);
-    
+    $assignmentRule = strtoupper(
+        (string) $workflowStep->assignment_rule
+    );
 
-    
-
-        $workflowInstance = $instanceStep->workflowInstance;
-        $workflowStep = $instanceStep->workflowStep;
-
-
-        
-        
-        // if ($workflowInstance['document_uuid'] == "d6de10f2-4feb-40d0-b940-33331b108e8f") {
-        //     # code...
-        //     throw new Exception(json_encode($workflowInstance), 1);
-        // }
-
-          $documentData = $this->documentDataService->getDocumentDataForPendingTask($workflowInstance, request()->bearerToken());
-
-        
-
-
-
-
-      
-
-        $assignments = $instanceStep->assignments;
-
-        if ($assignments->isEmpty() || !$documentData) {
-        // throw new Exception(json_encode('vide'), 1);
-
-            // throw new Exception(json_encode('$documentData'), 1);
-
-
-            continue;
-        }
-
-        // throw new Exception(json_encode($assignments), 1);
-
-
-        foreach ($assignments as $assignment) {
-
-            $isRecipient = $this->recipientService->isRecipient(
-                $workflowStep,
-                $instanceStep,
-                $assignment,
-                $userId,
-                $documentData
-            );
-
-          if ($workflowInstance['document_uuid'] == "c61c3c4d-46c5-43bf-8d70-354e0d92dbb7") {
-            // throw new Exception(json_encode($isRecipient), 1);
-        }
-
-         
-
-            if ($isRecipient) {
-
-                $filteredTasks->push($instanceStep);
-
-                // Une assignation correspondante suffit
-                // pour retenir cette étape.
-                break;
-            }
-        }
+    if ($assignmentMode !== 'DYNAMIC') {
+        return false;
     }
 
-            // throw new Exception(json_encode($filteredTasks), 1);
+    $rulesWithoutDocumentData = [
+        'OPERATOR',
+        'PURCHASE_SERVICE',
+    ];
 
+    if (in_array($assignmentRule, $rulesWithoutDocumentData, true)) {
+        return false;
+    }
 
-    return $filteredTasks
-        ->unique('id')
-        ->values();
+    $rulesWithDocumentData = [
+        'HEAD_OF_DEPARTMENT',
+        'DIRECT_MANAGER',
+        'MISSION_EXECUTOR',
+        'PURCHASE_AGENT',
+        'SIGNATORY',
+        'OLDSIGNATORY',
+    ];
+
+    return in_array($assignmentRule, $rulesWithDocumentData, true);
 }
-
+ 
 }

@@ -2,64 +2,75 @@
 
 namespace App\Services\Dashboard;
 
+
 use App\Models\WorkflowInstanceStep;
-use App\Models\WorkflowInstanceStepAssignment;
 use App\Models\WorkflowStep;
-use App\Services\Workflow\WorkflowDocumentDataService;
 use App\Services\Workflow\WorkflowDynamicResolverService;
 use App\Services\Workflow\WorkflowStepAssignmentResolver;
-use Exception;
+use Illuminate\Support\Collection;
 
 class AssignmentRecipientService
 {
     protected $assignmentResolver;
     protected $workflowDynamicResolver;
-    // protected WorkflowDocumentDataService $documentDataService;
-
 
     public function __construct(
         WorkflowStepAssignmentResolver $assignmentResolver,
         WorkflowDynamicResolverService $workflowDynamicResolver
-    // WorkflowDocumentDataService $documentDataService
-
     ) {
         $this->assignmentResolver = $assignmentResolver;
         $this->workflowDynamicResolver = $workflowDynamicResolver;
-        // $this->documentDataService = $documentDataService;
     }
 
-    public function isRecipient(
+    /**
+     * Vérifie si l'utilisateur est destinataire d'au moins
+     * une affectation de l'étape.
+     *
+     * La résolution dynamique est exécutée une seule fois
+     * pour l'ensemble des affectations.
+     */
+    public function isStepRecipient(
         WorkflowStep $workflowStep,
         WorkflowInstanceStep $instanceStep,
-        WorkflowInstanceStepAssignment $assignment,
+        $assignments,
         int $connectedUserId,
         array $documentData = []
     ): bool {
+        $assignments = collect($assignments);
 
-        /*
-        |--------------------------------------------------------------------------
-        | 1. Assignation nominative
-        |--------------------------------------------------------------------------
-        */
-        
-
-
-        if (!is_null($assignment->assigned_user_id)) {
-
-        // throw new Exception(json_encode($assignment), 1);
-
-
-            return (int) $assignment->assigned_user_id === $connectedUserId;
+        if ($assignments->isEmpty()) {
+            return false;
         }
 
+        /*
+         * 1. Affectations nominatives :
+         * aucune résolution dynamique nécessaire.
+         */
+        $hasDirectAssignment = $assignments->contains(function ($assignment) use ($connectedUserId) {
+            return !is_null($assignment->assigned_user_id)
+                && (int) $assignment->assigned_user_id === $connectedUserId;
+        });
 
+        if ($hasDirectAssignment) {
+            return true;
+        }
 
         /*
-        |--------------------------------------------------------------------------
-        | 2. Assignation basée sur une règle
-        |--------------------------------------------------------------------------
-        */
+         * 2. On conserve uniquement les affectations
+         * qui reposent sur un rôle.
+         */
+        $roleAssignments = $assignments->filter(function ($assignment) {
+            return is_null($assignment->assigned_user_id)
+                && !is_null($assignment->role_id);
+        });
 
+        if ($roleAssignments->isEmpty()) {
+            return false;
+        }
+
+        /*
+         * 3. Résolution exécutée une seule fois pour l'étape.
+         */
         $connectedUser = request()->get('user', []);
 
         $resolvedUsers = $this->assignmentResolver->resolve(
@@ -69,43 +80,51 @@ class AssignmentRecipientService
             $documentData
         );
 
-         if ($documentData['uuid'] == "d6de10f2-4feb-40d0-b940-33331b108e8f") {
-            # code...
-            // throw new Exception(json_encode($resolvedUsers), 1);
+        /*
+         * 4. Vérification des utilisateurs explicitement résolus.
+         */
+        $resolvedUserIds = collect($resolvedUsers['assignments'] ?? [])
+            ->pluck('user_id')
+            ->filter()
+            ->map(function ($id) {
+                return (int) $id;
+            });
+
+        if ($resolvedUserIds->contains($connectedUserId)) {
+            return true;
         }
 
         /*
-         * Le resolver doit retourner les identifiants
-         * des utilisateurs réellement concernés.
+         * 5. Vérification des rôles résolus.
          */
+        $resolvedRoleIds = collect($resolvedUsers['roles_ids'] ?? [])
+            ->map(function ($id) {
+                return (int) $id;
+            });
 
-          $isRecipient = collect($resolvedUsers['assignments'] ?? [])
-    ->contains(function ($assignment) use ($connectedUserId) {
-        return isset($assignment['user_id'])
-            && (int) $assignment['user_id'] === (int) $connectedUserId;
-    });
+        return $roleAssignments->contains(function ($assignment) use ($resolvedRoleIds) {
+            return $resolvedRoleIds->contains(
+                (int) $assignment->role_id
+            );
+        });
+    }
 
-   
-            // return $isRecipient;
-
-
-if (!$isRecipient) {
-    $isRecipient = in_array(
-        (int) $assignment->role_id,
-        array_map('intval', $resolvedUsers['roles_ids'] ?? []),
-        true
-    );
-}
-
-            // throw new Exception(json_encode($resolvedUsers), 1);
-            
-
-        //    if ($documentData && $isRecipient) {
-                
-        //     throw new Exception(json_encode($resolvedUsers), 1);
-           
-        //     }
-
-            return $isRecipient;
+    /**
+     * Compatibilité avec les anciens appels.
+     */
+    public function isRecipient(
+        WorkflowStep $workflowStep,
+        WorkflowInstanceStep $instanceStep,
+        $assignment,
+        int $connectedUserId,
+        array $documentData = []
+    ): bool {
+        return $this->isStepRecipient(
+            $workflowStep,
+            $instanceStep,
+            collect([$assignment]),
+            $connectedUserId,
+            $documentData
+        );
     }
 }

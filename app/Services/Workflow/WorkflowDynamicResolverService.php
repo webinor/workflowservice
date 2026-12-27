@@ -9,6 +9,37 @@ use Illuminate\Support\Facades\Log;
 
 class WorkflowDynamicResolverService
 {
+    /**
+ * Cache local des utilisateurs par identifiant.
+ */
+protected array $resolvedUsersCache = [];
+
+/**
+ * Cache local des utilisateurs par ensemble de rôles.
+ */
+protected array $resolvedUsersByRolesCache = [];
+
+/**
+ * Cache local des résolutions de responsabilités.
+ */
+protected array $resolvedResponsibilitiesCache = [];
+
+/**
+ * Cache local des responsables exceptionnels.
+ */
+protected array $exceptionalApproversCache = [];
+
+/**
+ * Cache local des résolutions de destinataires dynamiques.
+ */
+protected array $headStepRoleCache = [];
+
+protected array $resolvedUsersBatchCache = [];
+
+/**
+ * Cache des résolutions de rôles pendant la requête courante.
+ */
+
     protected EffectiveResponsibilityService $effectiveResponsibilityService;
 
     public function __construct(EffectiveResponsibilityService $effectiveResponsibilityService) {
@@ -37,7 +68,8 @@ public function resolveActor($document)
         "invoice_provider" => "actor_details",
     ];
 
-    $slug = data_get($document, 'document_type.relation_name');
+    $slug = data_get($document, 'document_type.relation_name')
+    ?? data_get($document, 'relation_name');
 
     /*
     |--------------------------------------------------------------------------
@@ -69,28 +101,94 @@ public function resolveActor($document)
     ];
 }
 
-    public function OldresolveActor($document)
-    {
-        $mapper = [
-            "mission" => "actor_details",
-            "purchase_request" => "actor_details",
-            "taxi_paper" => "actor_details",
-            "fee_note" => "actor_details",
-            "absence_request" => "actor_details",
-            "regularization_sheet" => "actor_details",
-            "invoice_provider" => "actor_details",
-        ];
+   
 
-        // throw new Exception(json_encode($document['actor_details']), 1);
-        // throw new Exception(json_encode($document), 1);
 
-        $slug = $document["document_type"]["relation_name"];
+    private function buildHeadStepRoleCacheKey($rule, $document): string
+{
+    $keyData = [
+        'rule' => $rule,
+    ];
 
-        return $document[$mapper[$slug]] ?? null;
+    switch ($rule) {
+        case 'HEAD_OF_DEPARTMENT':
+
+            $keyData['actor_type'] = data_get($document, 'actor_type');
+            $keyData['actor_id'] = data_get($document, 'actor_id');
+
+            break;
+
+        case 'DIRECT_MANAGER':
+
+            $actor = $this->resolveActor($document);
+
+            $keyData['employee_id'] = data_get($actor, 'id');
+
+            break;
+
+        case 'PURCHASE_AGENT':
+
+            $keyData['payment_agent_employee_id'] = data_get(
+                $document,
+                'purchase_request.request_order.payment_agent_employee_id'
+            );
+
+            break;
+
+        case 'MISSION_EXECUTOR':
+
+            $keyData['actor_details'] = data_get(
+                $document,
+                'actor_details'
+            );
+
+            break;
+
+        case 'SIGNATORY':
+
+            $keyData['document_type_id'] = data_get(
+                $document,
+                'document_type_id'
+            );
+
+            break;
+
+        case 'OPERATOR':
+        case 'PURCHASE_SERVICE':
+
+            // La résolution dépend uniquement de la responsabilité.
+            break;
+
+        default:
+
+            // Sécurité pour les éventuelles règles futures.
+            $keyData['document_uuid'] = data_get($document, 'uuid');
+
+            break;
     }
 
-    
+    return md5(json_encode($keyData));
+}
+
     public function resolveHeadStepRole($step, $document)
+{
+    $rule = data_get($step, 'assignment_rule');
+
+    $cacheKey = $this->buildHeadStepRoleCacheKey($rule, $document);
+
+    if (array_key_exists($cacheKey, $this->headStepRoleCache)) {
+        return $this->headStepRoleCache[$cacheKey];
+    }
+
+    $result = $this->resolveHeadStepRoleUncached($step, $document);
+
+    $this->headStepRoleCache[$cacheKey] = $result;
+
+    return $result;
+}
+
+    
+    public function resolveHeadStepRoleUncached($step, $document)
     {
         // $rule = $step->assignment_rule;
         $rule = $step["assignment_rule"];
@@ -196,9 +294,17 @@ public function resolveActor($document)
                   case "PURCHASE_AGENT":
 
                
-             $assignedAgentId = $document['purchase_request']['request_order']['payment_agent_employee_id']?? null;
+            //  $assignedAgentId = $document['purchase_request']['request_order']['payment_agent_employee_id']?? null;
         
         
+            $assignedAgentId = data_get(
+    $document,
+    'purchase_request.request_order.payment_agent_employee_id'
+);
+
+if (!$assignedAgentId) {
+    return null;
+}
 
                 // throw new Exception(json_encode(config("services.user_service.base_url") .
                 //             "/employee/{$assignedAgentId}" ), 1);
@@ -310,6 +416,39 @@ public function resolveActor($document)
     }
 
     public function resolveUser(?int $userId): ?array
+{
+    if (!$userId) {
+        return null;
+    }
+
+    if (array_key_exists($userId, $this->resolvedUsersCache)) {
+        return $this->resolvedUsersCache[$userId];
+    }
+
+    $response = Http::acceptJson()
+        ->withToken(request()->bearerToken())
+        ->get(
+            config('services.user_service.base_url') . "/{$userId}"
+        );
+
+    if (!$response->successful()) {
+        Log::error('Workflow: échec récupération utilisateur', [
+            'user_id' => $userId,
+            'status' => $response->status(),
+            'response' => $response->body(),
+        ]);
+
+        throw new Exception('Impossible de récupérer cet utilisateur.');
+    }
+
+    $user = $response->json('user');
+
+    $this->resolvedUsersCache[$userId] = $user;
+
+    return $user;
+}
+
+    public function StableresolveUser(?int $userId): ?array
     {
         if (!$userId) {
             return null;
@@ -328,6 +467,52 @@ public function resolveActor($document)
     }
 
     public function resolveUsers(array $userIds): array
+{
+    $userIds = array_values(array_unique(
+        array_filter(array_map('intval', $userIds))
+    ));
+
+    sort($userIds);
+
+    if (empty($userIds)) {
+        return [];
+    }
+
+    $cacheKey = implode(':', $userIds);
+
+    if (array_key_exists($cacheKey, $this->resolvedUsersBatchCache)) {
+    return $this->resolvedUsersBatchCache[$cacheKey];
+    }
+
+    $response = Http::acceptJson()
+        ->withToken(request()->bearerToken())
+        ->post(
+            config('services.user_service.base_url') . '/batch',
+            [
+                'user_ids' => $userIds,
+            ]
+        );
+
+    if (!$response->successful()) {
+        Log::error('Workflow: échec récupération utilisateurs par IDs', [
+            'user_ids' => $userIds,
+            'status' => $response->status(),
+            'response' => $response->body(),
+        ]);
+
+        throw new Exception(
+            'Impossible de récupérer les utilisateurs.'
+        );
+    }
+
+    $users = $response->json('users') ?? [];
+
+    $this->resolvedUsersBatchCache[$cacheKey] = $users;
+
+    return $users;
+}
+
+    public function StableresolveUsers(array $userIds): array
     {
         if (empty($userIds)) {
             return [];
@@ -353,7 +538,56 @@ public function resolveActor($document)
      * @param array $roleIds
      * @return array
      */
+
     public function resolveUsersByRoles(array $roleIds): array
+{
+    $roleIds = array_values(array_unique(
+        array_filter(array_map('intval', $roleIds))
+    ));
+
+    sort($roleIds);
+
+    if (empty($roleIds)) {
+        return [];
+    }
+
+    $cacheKey = implode(':', $roleIds);
+
+    if (array_key_exists($cacheKey, $this->resolvedUsersByRolesCache)) {
+        return $this->resolvedUsersByRolesCache[$cacheKey];
+    }
+
+    $response = Http::acceptJson()
+        ->withToken(request()->bearerToken())
+        ->timeout(15)
+        ->post(
+            config('services.user_service.base_url') . '/by-roles',
+            [
+                'roles' => $roleIds,
+                'group_by_role' => true,
+            ]
+        );
+
+    if (!$response->successful()) {
+        Log::error('Workflow: échec récupération utilisateurs par rôles', [
+            'role_ids' => $roleIds,
+            'status' => $response->status(),
+            'response' => $response->body(),
+        ]);
+
+        throw new Exception(
+            'Impossible de récupérer les utilisateurs par rôles.'
+        );
+    }
+
+    $users = $response->json('data') ?? [];
+
+    $this->resolvedUsersByRolesCache[$cacheKey] = $users;
+
+    return $users;
+}
+
+    public function StableresolveUsersByRoles(array $roleIds): array
     {
         if (empty($roleIds)) {
             return [];
@@ -409,7 +643,24 @@ public function resolveActor($document)
             ->toArray();
     }
 
-    public function resolveExceptionalApprovers(
+    public function resolveExceptionalApprovers(int $employeeId): array
+{
+    if (array_key_exists($employeeId, $this->exceptionalApproversCache)) {
+        return $this->exceptionalApproversCache[$employeeId];
+    }
+
+    $approvers = $this->effectiveResponsibilityService
+        ->getEmployeesWithResponsibility(
+            'APPROVAL_EXCEPTION',
+            $employeeId
+        );
+
+    $this->exceptionalApproversCache[$employeeId] = $approvers;
+
+    return $approvers;
+}
+
+    public function StableresolveExceptionalApprovers(
     int $employeeId
 ): array {
     return $this->effectiveResponsibilityService

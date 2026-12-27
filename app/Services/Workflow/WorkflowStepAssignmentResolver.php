@@ -38,7 +38,6 @@ class WorkflowStepAssignmentResolver
          * - HEAD_OF_DEPARTMENT
          * - MISSION_EXECUTOR
          * - SIGNATORY
-         * - OLDSIGNATORY
          * - OPERATOR
          * - PURCHASE_SERVICE
          * - PURCHASE_AGENT
@@ -150,10 +149,7 @@ class WorkflowStepAssignmentResolver
                     // throw new Exception(json_encode($stepRoles), 1);
                     return $stepRoles;
 
-                     return [
-        "roles_ids" => $stepRoles["roles_ids"] ?? [],
-        "assignments" => $stepRoles["assignments"] ?? [],
-    ];
+               
 
                     // $stepRoles = $exceptionalApprovers["role_ids"] ?? [];
                 } else {
@@ -177,7 +173,7 @@ class WorkflowStepAssignmentResolver
             } elseif ($step["assignment_rule"] === "MISSION_EXECUTOR") {
                 $missionExecutor = $resolver->resolveActor($documentData);
 
-                $agent_user_id = $documentData["actor_details"]["id"]; //resolveActor
+                // $agent_user_id = $documentData["actor_details"]["id"]; //resolveActor
 
                 // throw new Exception(json_encode($documentData[$documentData["document_type"]["slug"]]["actor_details"]), 1);
                 // throw new Exception(json_encode($missionExecutor['user']), 1);
@@ -267,103 +263,7 @@ class WorkflowStepAssignmentResolver
     ];
 }
             
-            elseif ($step["assignment_rule"] === "OLDSIGNATORY") {
-
-                throw new Exception(json_encode($documentData["user"]), 1);
-                $dynamicUsers = $resolver->resolveHeadStepRole(
-                    $step,
-                    $documentData
-                );
-                
-                // throw new Exception(json_encode($dynamicUsers), 1);
-
-
-                $CURRENT_SIGNATORY_ROLE_ID = $documentData["user"]["roles"]; ////le signataire qui soumet le PT
-
-                // $DG_ROLE_ID =
-                // collect($dynamicUsers)
-                //     ->pluck("roles")
-                //     ->flatten(1)
-                //     ->firstWhere("name", "Directeur General")[
-                //     "id"
-                // ] ?? null;
-
-                $dynamicUsers = array_filter($dynamicUsers, function (
-                    $dynamicUser
-                ) use ($CURRENT_SIGNATORY_ROLE_ID) {
-                    foreach ($dynamicUser["roles"] as $role) {
-                        if (in_array($role["id"], $CURRENT_SIGNATORY_ROLE_ID)) {
-                            return false; // exclure cet utilisateur
-                        }
-                    }
-
-                    return true;
-                });
-
-
-                $assignments = [];
-
-foreach ($dynamicUsers ?? [] as $user) {
-
-    $userId = $user['id'] ?? null;
-
-    foreach ($user['roles'] ?? [] as $role) {
-
-        $roleId = $role['id'] ?? null;
-
-        if (!$userId || !$roleId) {
-            continue;
-        }
-
-        $assignments[] = [
-            'user_id' => (int) $userId,
-            'role_id' => (int) $roleId,
-        ];
-    }
-}
-
-return [
-        "roles_ids" => [],
-        "assignments" => $assignments,
-    ];
-
-                // throw new Exception(json_encode($dynamicUsers), 1);
-                // throw new Exception(json_encode($CURRENT_SIGNATORY_ROLE_ID), 1);
-
-                // $dynamicUsers = collect($dynamicUsers)
-                //     ->reject(function ($user) use ($DG_ROLE_ID) {
-                //         return collect($user["roles"])
-                //             ->pluck("id")
-                //             ->contains($DG_ROLE_ID);
-                //     })
-                //     ->values();
-
-                // throw new Exception(json_encode($dynamicUsers), 1);
-
-                $stepRoles = collect($dynamicUsers)
-                    ->pluck("roles")
-                    ->flatten(1)
-                    ->pluck("id")
-                    ->unique()
-                    ->values()
-                    ->toArray();
-
-                // $userIds = collect($dynamicUsers)
-                //     ->pluck("id")
-                //     ->toArray();
-
-                // $users = $resolver->resolveUsers($userIds);
-
-                // $stepRoles = collect($users)
-                //     ->pluck("roles")
-                //     ->flatten(1)
-                //     ->pluck("id")
-                //     ->unique()
-                //     ->values()
-                //     ->toArray();
-
-                // throw new Exception(json_encode($stepRoles), 1);
-            } elseif (in_array($step["assignment_rule"] , ["OPERATOR" , "PURCHASE_SERVICE"]) ) {
+            elseif (in_array($step["assignment_rule"] , ["OPERATOR" , "PURCHASE_SERVICE"]) ) {
                 // throw new Exception(json_encode($step["assignment_rule"]), 1);
 
                 $dynamicUsers = $resolver->resolveHeadStepRole(

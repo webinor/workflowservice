@@ -168,6 +168,83 @@ protected function fetchDocument(
     return $documentData;
 }
 
+/**
+ * Récupère en une seule requête les données des documents
+ * associés aux tâches en attente.
+ *
+ * Le résultat est indexé par UUID.
+ *
+ * @param array $documentUuids
+ * @param string|null $token
+ * @return array
+ */
+public function getDocumentsDataForPendingTasks(
+    array $documentUuids,
+    ?string $token = null
+): array {
+    $documentUuids = array_values(array_unique(array_filter(
+        array_map('trim', $documentUuids)
+    )));
+
+    if (empty($documentUuids)) {
+        return [];
+    }
+
+    $url = rtrim(
+        config('services.document_service.base_url'),
+        '/'
+    ) . '/workflow-recipient-data';
+
+    try {
+        $request = Http::acceptJson()
+            ->retry(3, 200);
+
+        if ($token) {
+            $request = $request->withToken($token);
+        }
+
+        $response = $request->post($url, [
+            'document_uuids' => $documentUuids,
+        ]);
+
+        if (!$response->successful()) {
+            throw new Exception(
+                'Erreur lors de la récupération batch des documents. HTTP '
+                . $response->status()
+            );
+        }
+
+        $result = $response->json();
+
+        if (!is_array($result) || !($result['success'] ?? false)) {
+            throw new Exception(
+                'Réponse invalide du service de documents.'
+            );
+        }
+
+        $documents = $result['data'] ?? [];
+
+        if (!is_array($documents)) {
+            throw new Exception(
+                'Les données des documents retournées sont invalides.'
+            );
+        }
+
+        return $documents;
+
+    } catch (\Throwable $exception) {
+        Log::error(
+            'Erreur de récupération batch des documents pour les tâches en attente.',
+            [
+                'document_uuids' => $documentUuids,
+                'error' => $exception->getMessage(),
+            ]
+        );
+
+        throw $exception;
+    }
+}
+
 
 /**
  * Préparation commune des données du document.
@@ -205,6 +282,7 @@ protected function prepareDocumentData(
         ->toArray();
 
     $documentData["user"] = [
+    // $documentData["connected_user"] = [
         "id" => $user["id"] ?? null,
         "roles" => $roles,
         "permissions" => $permissions,
