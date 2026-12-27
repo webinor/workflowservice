@@ -378,13 +378,13 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
-    $documentUuids = collect($documentIdsNotPaginated)
-        ->pluck("document_uuid")
-        ->filter()
-        ->unique()
-        ->values();
+    // $documentUuids = collect($documentIdsNotPaginated)
+    //     ->pluck("document_uuid")
+    //     ->filter()
+    //     ->unique()
+    //     ->values();
 
-    throw new Exception(json_encode($documentUuids), 1);
+    // throw new Exception(json_encode($documentUuids), 1);
 
 
     $filteredDocuments = collect($flatDocuments)
@@ -2258,16 +2258,22 @@ if (!$perm) {
         $doc["actor_id"] === $employeeId;
 
     
-
-
     /*
     |--------------------------------------------------------------------------
     | MY DOCUMENTS
     |--------------------------------------------------------------------------
     */
 
+  
+
     if ($context === "MY_DOCUMENTS") {
         return $isOwner || $isActor;
+    }
+
+       if ($isOwner) {
+
+           throw new Exception(json_encode($doc['id']), 1);//1677
+
     }
 
     // throw new Exception(json_encode($doc['id']), 1);//1677
