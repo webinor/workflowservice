@@ -111,11 +111,11 @@ public function getMySubmittedTasks(int $userId, array $roles)
         })
         ->whereHas('assignments', function ($query) use ($userId, $roles) {
             $query->where(function ($sub) use ($userId, $roles) {
-                $sub->where('assigned_user_id', $userId);
+                $sub->where('user_id', $userId);
 
                 if (!empty($roles)) {
                     $sub->orWhere(function ($roleQuery) use ($roles) {
-                        $roleQuery->whereNull('assigned_user_id')
+                        $roleQuery//->whereNull('user_id')
                             ->whereIn('role_id', $roles);
                     });
                 }
@@ -129,16 +129,17 @@ public function getMySubmittedTasks(int $userId, array $roles)
                 $query->select([
                     'id',
                     'instance_step_id',
-                    'assigned_user_id',
+                    'user_id',
                     'role_id',
+                    'assigned_user_id',
                     'decision',
                 ])
                 ->where(function ($sub) use ($userId, $roles) {
-                    $sub->where('assigned_user_id', $userId);
+                    $sub->where('user_id', $userId);
 
                     if (!empty($roles)) {
                         $sub->orWhere(function ($roleQuery) use ($roles) {
-                            $roleQuery->whereNull('assigned_user_id')
+                            $roleQuery->whereNull('user_id')
                                 ->whereIn('role_id', $roles);
                         });
                     }
