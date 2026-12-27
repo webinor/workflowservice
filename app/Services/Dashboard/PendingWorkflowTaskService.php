@@ -214,7 +214,11 @@ public function filterTasksForUser(
             : null
     );
 
-            throw new Exception(json_encode($documents), 1);
+
+// Indexation par UUID pour éviter de parcourir toute la collection à chaque fois.
+$documentsByUuid = collect($documents)->keyBy('uuid');
+
+            // throw new Exception(json_encode($documents), 1);
 
        
 
@@ -229,25 +233,30 @@ public function filterTasksForUser(
             
         // }
 
-        if ($category === 'PERSONAL_ACTION') {
+        if ($category === 'PERSONAL_ACTION') { // Recherche directe du document correspondant à cette étape.
+    $documentData = $documentsByUuid->get($documentUuid);
 
-            $employeeId = (int) ($context['actor_id'] ?? 0);
+    if (!$documentData) {
+        continue;
+    }
 
-            $isOwnerOrBeneficiary = $this->isOwnerOrBeneficiary(
-                $documentData,
-                $userId,
-                $employeeId
-            );
+    // Si le Document Service retourne un objet plutôt qu'un tableau.
+    if (is_object($documentData)) {
+        $documentData = (array) $documentData;
+    }
 
-            if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-            throw new Exception(json_encode($isOwnerOrBeneficiary), 1);
-            
-        }
-            if ($isOwnerOrBeneficiary) {
-                $filteredTasks->push($instanceStep);
-            }
+    $isOwnerOrBeneficiary = $this->isOwnerOrBeneficiary(
+        $documentData,
+        $userId,
+        (int) ($context['actor_id'] ?? 0)
+    );
 
-            continue;
+    if ($isOwnerOrBeneficiary) {
+        $filteredTasks->push($instanceStep);
+    }
+
+    continue;
+    
         }
 
         // Les validations nécessitent une affectation
