@@ -103,6 +103,7 @@ public function getMySubmittedTasks(int $userId, array $roles)
             'status',
             'position',
         ])
+        ->where('status', 'PENDING')
         ->whereHas('workflowStep', function ($query) use ($personalActionRules) {
             $query->whereIn('assignment_rule', $personalActionRules);
         })
