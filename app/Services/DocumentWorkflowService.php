@@ -1756,6 +1756,7 @@ $resolved["availability"]['workflow_closed_at'] = $workflowClosedAt;
 
 
         if ($validationContext === self::CONTEXT_MY_DOCUMENTS) {
+            
             if ($filterContext['context'] === self::FILTER_PENDING) {
                 // throw new Exception($filterContext['context'], 1);
 
@@ -2264,11 +2265,11 @@ if (!$perm) {
     |--------------------------------------------------------------------------
     */
 
-    if ($isOwner) {
+    // if ($isOwner) {
 
-           throw new Exception(json_encode($doc['id']), 1);//1677
+    //        throw new Exception(json_encode($doc['id']), 1);//1677
 
-    }
+    // }
   
 
     if ($context === "MY_DOCUMENTS") {
