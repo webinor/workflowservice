@@ -110,18 +110,18 @@ public function getMySubmittedTasks(int $userId, array $roles)
         ->whereHas('workflowStep', function ($query) use ($personalActionRules) {
             $query->whereIn('assignment_rule', $personalActionRules);
         })
-        ->whereHas('assignments', function ($query) use ($userId, $roles) {
-            $query->where(function ($sub) use ($userId, $roles) {
-                $sub->where('user_id', $userId);
+        // ->whereHas('assignments', function ($query) use ($userId, $roles) {
+        //     $query->where(function ($sub) use ($userId, $roles) {
+        //         $sub->where('user_id', $userId);
 
-                if (!empty($roles)) {
-                    $sub->orWhere(function ($roleQuery) use ($roles) {
-                        $roleQuery//->whereNull('user_id')
-                            ->whereIn('role_id', $roles);
-                    });
-                }
-            });
-        })
+        //         if (!empty($roles)) {
+        //             $sub->orWhere(function ($roleQuery) use ($roles) {
+        //                 $roleQuery//->whereNull('user_id')
+        //                     ->whereIn('role_id', $roles);
+        //             });
+        //         }
+        //     });
+        // })
         ->with([
             'workflowStep:id,workflow_id,assignment_rule,assignment_mode,name,completion_rule',
             'workflowStep.workflow:id,name,type',
