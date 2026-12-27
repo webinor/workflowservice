@@ -171,17 +171,17 @@ public function filterTasksForUser(
 
         $assignments = $instanceStep->assignments;
 
-        if ($workflowInstance) {
+        // if ($workflowInstance) {
 
-          if ($workflowInstance->document_uuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-            throw new Exception(json_encode($instanceStep), 1);
-            throw new Exception(json_encode($workflowInstance), 1);
-            throw new Exception(json_encode($workflowInstance), 1);
+        //   if ($workflowInstance->document_uuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
+        //     throw new Exception(json_encode($instanceStep), 1);
+        //     throw new Exception(json_encode($workflowInstance), 1);
+        //     throw new Exception(json_encode($workflowInstance), 1);
             
-        }
+        // }
             
         
-        }
+        // }
 
         if (!$workflowInstance || !$workflowStep) {
 
