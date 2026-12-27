@@ -384,7 +384,7 @@ public function getDocuments(
         ->unique()
         ->values();
 
-    throw new Exception(json_encode($documentIdsNotPaginated), 1);
+    throw new Exception(json_encode($documentUuids), 1);
 
 
     $filteredDocuments = collect($flatDocuments)
@@ -1944,18 +1944,18 @@ $query = $policy->apply(
         
         
 
-        return $query
-            ->select("workflow_instances.document_id")
-            ->distinct()
-            ->get();
-        // ->paginate($count);
-
         // return $query
-        //     ->get()
-        //     ->pluck("workflowInstance.document_id")
-        //     ->filter()
-        //     ->unique()
-        //     ->values();
+        //     ->select("workflow_instances.document_id")
+        //     ->distinct()
+        //     ->get();
+       
+        return $query
+    ->select([
+        'workflow_instances.document_id',
+        'workflow_instances.document_uuid',
+    ])
+    ->distinct()
+    ->get();
     }
 
 
