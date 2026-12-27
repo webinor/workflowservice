@@ -198,10 +198,33 @@ public function filterTasksForUser(
         // Réutilisation des données déjà récupérées
         $documentData = $documentDataCache[$documentUuid];
 
+
         if (!$documentData) {
             continue;
         }
 
+        $assignmentRule = optional($workflowStep)->assignment_rule;
+
+        $category = config(
+            'workflow.assignment_rule_categories.' . $assignmentRule
+        );
+
+        if ($category === 'PERSONAL_ACTION') {
+
+            $employeeId = (int) ($context['actor_id'] ?? 0);
+
+            if ($this->isOwnerOrBeneficiary(
+                $documentData,
+                $userId,
+                $employeeId
+            )) {
+                $filteredTasks->push($instanceStep);
+            }
+
+            continue;
+        }
+
+        // Traitement habituel des tâches de validation
         foreach ($assignments as $assignment) {
 
             $isRecipient = $this->recipientService->isRecipient(
@@ -222,6 +245,23 @@ public function filterTasksForUser(
     return $filteredTasks
         ->unique('id')
         ->values();
+}
+
+private function isOwnerOrBeneficiary(
+    array $documentData,
+    int $userId,
+    int $employeeId
+): bool {
+
+    $isOwner = isset($documentData['created_by'])
+        && (int) $documentData['created_by'] === $userId;
+
+    $isBeneficiary =
+        ($documentData['actor_type'] ?? null) === 'EMPLOYEE'
+        && isset($documentData['actor_id'])
+        && (int) $documentData['actor_id'] === $employeeId;
+
+    return $isOwner || $isBeneficiary;
 }
 
     public function OldfilterTasksForUser(
