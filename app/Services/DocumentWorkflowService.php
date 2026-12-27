@@ -378,13 +378,13 @@ public function getDocuments(
     |--------------------------------------------------------------------------
     */
 
-    $documentIds = collect($documentIdsNotPaginated)
+    $documentUuids = collect($documentIdsNotPaginated)
         ->pluck("document_uuid")
         ->filter()
         ->unique()
         ->values();
 
-    throw new Exception(json_encode($documentIds), 1);
+    throw new Exception(json_encode($documentIdsNotPaginated), 1);
 
 
     $filteredDocuments = collect($flatDocuments)
