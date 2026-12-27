@@ -171,6 +171,16 @@ public function filterTasksForUser(
 
         $assignments = $instanceStep->assignments;
 
+        if ($workflowInstance) {
+
+          if ($workflowInstance->document_uuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
+            throw new Exception(json_encode($workflowInstance), 1);
+            
+        }
+            
+        
+        }
+
         if (!$workflowInstance || !$workflowStep || $assignments->isEmpty()) {
 
         // if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
@@ -205,10 +215,7 @@ public function filterTasksForUser(
         // Réutilisation des données déjà récupérées
         $documentData = $documentDataCache[$documentUuid];
 
-        if ($documentUuid == "caa7802a-9f1c-431d-81d5-557af5104a66") {
-            throw new Exception(json_encode($documentData), 1);
-            
-        }
+      
 
 
         if (!$documentData) {
