@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Models\WorkflowInstanceStep;
 use App\Services\Dashboard\AssignmentRecipientService;
+use App\Services\Document\DocumentServiceClient;
 use App\Services\Workflow\WorkflowDocumentDataService;
 use Exception;
 
@@ -12,15 +13,19 @@ class PendingWorkflowTaskService
 
 protected AssignmentRecipientService $recipientService;
 protected WorkflowDocumentDataService $documentDataService;
+protected DocumentServiceClient $documentServiceClient;
+
 
 
 public function __construct(
     AssignmentRecipientService $recipientService,
-    WorkflowDocumentDataService $documentDataService
+    WorkflowDocumentDataService $documentDataService,
+    DocumentServiceClient $documentServiceClient
 
 ) {
     $this->recipientService = $recipientService;
     $this->documentDataService = $documentDataService;
+    $this->documentServiceClient = $documentServiceClient;
 }
 
 
@@ -201,28 +206,17 @@ public function filterTasksForUser(
             continue;
         }
 
-        /*
-         * Récupération des données du document :
-         * uniquement lors de la première rencontre.
-         */
-        if (!array_key_exists($documentUuid, $documentDataCache)) {
+        $documents = $this->documentServiceClient
+    ->getOwnedOrBeneficiaryDocuments(
+        (int) $context['user_id'],
+        ($context['actor_type'] ?? null) === 'EMPLOYEE'
+            ? (int) $context['actor_id']
+            : null
+    );
 
-            $documentDataCache[$documentUuid] =
-                $this->documentDataService->getDocumentDataForPendingTask(
-                    $workflowInstance,
-                    $token
-                );
-        }
+            throw new Exception(json_encode($documents), 1);
 
-        // Réutilisation des données déjà récupérées
-        $documentData = $documentDataCache[$documentUuid];
-
-      
-
-
-        if (!$documentData) {
-            continue;
-        }
+       
 
         $assignmentRule = optional($workflowStep)->assignment_rule;
 
@@ -260,6 +254,33 @@ public function filterTasksForUser(
 if ($assignments->isEmpty()) {
     continue;
 }
+
+
+ /*
+         * Récupération des données du document :
+         * uniquement lors de la première rencontre.
+         */
+        if (!array_key_exists($documentUuid, $documentDataCache)) {
+
+            $documentDataCache[$documentUuid] =
+                $this->documentDataService->getDocumentDataForPendingTask(
+                    $workflowInstance,
+                    $token
+                );
+        }
+
+        // Réutilisation des données déjà récupérées
+        $documentData = $documentDataCache[$documentUuid];
+
+      
+
+
+        if (!$documentData) {
+            continue;
+        }
+
+
+
 
         // Traitement habituel des tâches de validation
         foreach ($assignments as $assignment) {
