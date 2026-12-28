@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "265b21da7c2d254cebe596a1ad2841d2",
+    "content-hash": "83fd281dc0c0854338b7b51571e55540",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -267,6 +267,42 @@
                 }
             ],
             "time": "2023-12-11T17:09:12+00:00"
+        },
+        {
+            "name": "casconnect/laravel-application-cache",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../laravel-application-cache",
+                "reference": "7b2804c65c64dd6ea0472b648218500292589325"
+            },
+            "require": {
+                "illuminate/cache": "^8.0",
+                "illuminate/redis": "^8.0",
+                "illuminate/support": "^8.0",
+                "php": "^7.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "CasConnect\\ApplicationCache\\ApplicationCacheServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "CasConnect\\ApplicationCache\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Shared Redis application cache infrastructure for CasConnect Laravel microservices",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "dflydev/dot-access-data",
@@ -8502,12 +8538,14 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": [],
+    "stability-flags": {
+        "casconnect/laravel-application-cache": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
         "php": "^7.3|^8.0"
     },
-    "platform-dev": [],
-    "plugin-api-version": "2.3.0"
+    "platform-dev": {},
+    "plugin-api-version": "2.9.0"
 }

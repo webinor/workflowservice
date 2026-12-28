@@ -314,17 +314,17 @@ public function fetchDocuments(
 
     $decodedResponse = $response->json();
 
-    logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
-        'status' => $response->status(),
-        'response_type' => get_debug_type($decodedResponse),
-        'items_count' => is_array($decodedResponse)
-            ? count($decodedResponse)
-            : 0,
-        'first_item_keys' => isset($decodedResponse[0])
-            && is_array($decodedResponse[0])
-                ? array_keys($decodedResponse[0])
-                : [],
-    ]);
+    // logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
+    //     'status' => $response->status(),
+    //     'response_type' => get_debug_type($decodedResponse),
+    //     'items_count' => is_array($decodedResponse)
+    //         ? count($decodedResponse)
+    //         : 0,
+    //     'first_item_keys' => isset($decodedResponse[0])
+    //         && is_array($decodedResponse[0])
+    //             ? array_keys($decodedResponse[0])
+    //             : [],
+    // ]);
 
     if ($response->ok()) {
         return $decodedResponse;
@@ -392,13 +392,13 @@ public function StablefetchDocuments(
 
             //  throw new Exception(json_encode($response->body()),  1);
 
-            logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
-    'status' => $response->status(),
-    'response_type' => get_debug_type($decodedResponse),
-    'first_item_keys' => isset($decodedResponse[0]) && is_array($decodedResponse[0])
-        ? array_keys($decodedResponse[0])
-        : [],
-]);
+//             logger()->info('DOCUMENT SERVICE - RESPONSE STRUCTURE', [
+//     'status' => $response->status(),
+//     'response_type' => get_debug_type($decodedResponse),
+//     'first_item_keys' => isset($decodedResponse[0]) && is_array($decodedResponse[0])
+//         ? array_keys($decodedResponse[0])
+//         : [],
+// ]);
        
 
 

@@ -20,6 +20,8 @@ use App\Models\WorkflowEventAudience;
 use App\Models\WorkflowInstance;
 use App\Models\WorkflowStatusLabel;
 use App\Models\WorkflowStepAttachmentType;
+use App\Services\Cache\ApplicationCacheService;
+use App\Services\Cache\WorkflowConfigurationCacheService;
 use App\Services\DocumentWorkflowService;
 use App\Services\Workflow\WorkflowInstanceResolverService;
 use App\Services\WorkflowInstanceService;
@@ -35,12 +37,18 @@ class WorkflowController extends Controller
 {
     protected WorkflowInstanceService $workflowInstanceService;
     // protected WorkflowInstanceResolverService $resolver;
+    protected ApplicationCacheService $cache;
+    protected WorkflowConfigurationCacheService $workflowConfigurationCacheService;
 
     public function __construct(
-        WorkflowInstanceService $workflowInstanceService
+        WorkflowInstanceService $workflowInstanceService,
+        ApplicationCacheService $cache,
+        WorkflowConfigurationCacheService $workflowConfigurationCacheService
     ) {
         // WorkflowInstanceResolverService $workflowInstanceResolverService
         $this->workflowInstanceService = $workflowInstanceService;
+        $this->cache = $cache;
+        $this->workflowConfigurationCacheService = $workflowConfigurationCacheService;
         // $this->resolver = $workflowInstanceResolverService;
     }
     /**
@@ -50,7 +58,424 @@ class WorkflowController extends Controller
      *
      * @return \Illuminate\Http\JsonResponse
      */
+
     public function index(Request $request)
+{
+    $feature = 'workflow_configurations';
+    $cacheKey = 'index:v1';
+
+    $startedAt = microtime(true);
+    $computationMs = 0;
+    $workflowCount = 0;
+
+    $cacheEnabled = $this->cache->enabled($feature);
+
+    // Vérification préalable pour distinguer HIT et MISS.
+    $cacheHit = $cacheEnabled
+        && $this->cache->has($feature, $cacheKey);
+
+    $cacheStatus = !$cacheEnabled
+        ? 'BYPASS'
+        : ($cacheHit ? 'HIT' : 'MISS');
+
+    try {
+
+        $mapped = $this->cache->remember(
+            $feature,
+            $cacheKey,
+            function () use (
+                $request,
+                &$computationMs,
+                &$workflowCount
+            ) {
+
+                $computationStartedAt = microtime(true);
+
+                try {
+
+                    $token = $request->bearerToken();
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | 1. Chargement des workflows et relations
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $workflows = Workflow::with([
+                        "steps.stepRoles",
+                        "steps.attachmentTypes",
+                        "transitions.conditions",
+                        "transitions.fromStep",
+                        "transitions.toStep",
+                        "documentTypeWorkflow",
+                    ])->get();
+
+                    $workflowCount = $workflows->count();
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | 2. Transformation des workflows
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $mapped = $workflows->map(function ($workflow) use ($token) {
+
+                        $attachmentTypesData = collect([]);
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | 2.1 Récupération des types de pièces jointes
+                        |--------------------------------------------------------------------------
+                        */
+
+                        $attachmentTypeIds = $workflow->steps
+                            ->flatMap(function ($step) {
+                                return $step->attachmentTypes->pluck(
+                                    "attachment_type_id"
+                                );
+                            })
+                            ->unique()
+                            ->values()
+                            ->all();
+
+                        if (!empty($attachmentTypeIds)) {
+
+                            $response = Http::acceptJson()
+                                ->withHeaders([
+                                    "Authorization" => "Bearer " . $token,
+                                ])
+                                ->get(
+                                    config("services.document_service.base_url") .
+                                    "/get-attachment-types",
+                                    [
+                                        "ids" => implode(",", $attachmentTypeIds),
+                                    ]
+                                );
+
+                            if ($response->failed()) {
+                                throw new \RuntimeException(
+                                    "Document Service indisponible lors de la récupération des types de pièces jointes. HTTP " .
+                                    $response->status()
+                                );
+                            }
+
+                            $attachmentTypesData = collect(
+                                $response->json()["data"] ?? []
+                            )->keyBy("id");
+                        }
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | 2.2 Construction du workflow
+                        |--------------------------------------------------------------------------
+                        */
+
+                        return [
+                            "id" => $workflow->id,
+                            "name" => $workflow->name,
+                            "code" => $workflow->code,
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | Étapes
+                            |--------------------------------------------------------------------------
+                            */
+
+                            "steps" => $workflow->steps->map(function ($step) use (
+                                $attachmentTypesData
+                            ) {
+
+                                return [
+                                    "id" => (string) $step->id,
+                                    "stepName" => $step->name,
+                                    "position" => $step->position,
+                                    "stepStatus" => $step->workflow_status_label_id,
+                                    "assignationMode" => $step->assignment_mode,
+                                    "assignmentRule" => $step->assignment_rule,
+
+                                    "is_payment_step" => $step->is_payment_step
+                                        ? "1"
+                                        : "0",
+
+                                    "is_archived_step" => $step->is_archived_step
+                                        ? "1"
+                                        : "0",
+
+                                    "roleId" => $step->stepRoles->map(function ($role) {
+                                        return $role->role_id;
+                                    }),
+
+                                    "attachmentTypeCategoryRequiredId" => $step->attachmentTypes
+                                        ->map(function ($attachmentType) use (
+                                            $attachmentTypesData
+                                        ) {
+
+                                            $docType = $attachmentTypesData[
+                                                $attachmentType->attachment_type_id
+                                            ] ?? null;
+
+                                            $categoryName = data_get(
+                                                $docType,
+                                                'attachment_type_category.name'
+                                            );
+
+                                            return [
+                                                "id" => $attachmentType->attachment_type_id,
+
+                                                "name" => $docType["name"] ?? null,
+
+                                                "slug" => $docType["slug"] ?? null,
+
+                                                "category_id" => $docType[
+                                                    "attachment_type_category_id"
+                                                ] ?? null,
+
+                                                "category" => $categoryName
+                                                    ? Str::lower($categoryName . "-attachment")
+                                                    : "",
+                                            ];
+                                        }),
+                                ];
+                            }),
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | Transitions
+                            |--------------------------------------------------------------------------
+                            */
+
+                            "transitions" => $workflow->transitions->map(
+                                function ($transition) {
+
+                                    return [
+                                        "id" => (string) $transition->id,
+
+                                        "fromStep" => (string) $transition->from_step_id,
+
+                                        "toStep" => (string) $transition->to_step_id,
+
+                                        "name" => $transition->name,
+
+                                        "conditionType" => Str::upper(
+                                            $transition->type
+                                        ),
+
+                                        /*
+                                        |--------------------------------------------------------------------------
+                                        | Règles bloquantes
+                                        |--------------------------------------------------------------------------
+                                        */
+
+                                        "blockingRuleGroups" => $transition->conditions
+                                            ->where("condition_kind", "BLOCKING")
+                                            ->map(function ($condition) {
+
+                                                $condition->group_id =
+                                                    $condition->group_id ?? "default";
+
+                                                return $condition;
+
+                                            })
+                                            ->groupBy("group_id")
+                                            ->map(function ($conditions, $groupId) {
+
+                                                return [
+                                                    "id" => $groupId,
+
+                                                    "rules" => $conditions
+                                                        ->map(function ($condition) {
+
+                                                            return [
+                                                                "id" => $condition->id,
+
+                                                                "type" => $condition->condition_type,
+
+                                                                "existsTarget" => $condition->required_type,
+
+                                                                "value" => is_array(
+                                                                    $condition->required_id
+                                                                )
+                                                                    ? collect(
+                                                                        $condition->required_id
+                                                                    )->map(function ($value) {
+                                                                        return (string) $value;
+                                                                    })
+                                                                    : $condition->value,
+
+                                                                "operator" => $condition->operator,
+
+                                                                "field" => $condition->field ?? null,
+                                                            ];
+                                                        })
+                                                        ->values(),
+                                                ];
+                                            })
+                                            ->values(),
+
+                                        /*
+                                        |--------------------------------------------------------------------------
+                                        | Règles de chemin
+                                        |--------------------------------------------------------------------------
+                                        */
+
+                                        "pathRuleGroups" => $transition->conditions
+                                            ->where("condition_kind", "PATH")
+                                            ->map(function ($condition) {
+
+                                                $condition->group_id =
+                                                    $condition->group_id ?? "default";
+
+                                                return $condition;
+
+                                            })
+                                            ->groupBy("group_id")
+                                            ->map(function ($conditions, $groupId) {
+
+                                                return [
+                                                    "id" => $groupId,
+
+                                                    "rules" => $conditions
+                                                        ->map(function ($condition) {
+
+                                                            return [
+                                                                "id" => $condition->id,
+
+                                                                "type" => $condition->condition_type,
+
+                                                                "field" => $condition->field,
+
+                                                                "operator" => $condition->operator,
+
+                                                                "value" => $condition->value,
+
+                                                                "nextStep" => $condition->next_step_id,
+                                                            ];
+                                                        })
+                                                        ->values(),
+                                                ];
+                                            })
+                                            ->values(),
+                                    ];
+                                }
+                            ),
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | Type de document associé
+                            |--------------------------------------------------------------------------
+                            */
+
+                            "document_type" => $workflow->documentTypeWorkflow
+                                ? [
+                                    "id" => $workflow->documentTypeWorkflow->id,
+
+                                    "document_type_id" =>
+                                        $workflow->documentTypeWorkflow
+                                            ->document_type_id,
+                                ]
+                                : null,
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | Date de création
+                            |--------------------------------------------------------------------------
+                            */
+
+                            "created_at" => $workflow->created_at
+                                ? $workflow->created_at->format("Y-m-d H:i:s")
+                                : "",
+                        ];
+                    })->values()->all();
+
+                    return $mapped;
+
+                } finally {
+
+                    $computationMs = round(
+                        (microtime(true) - $computationStartedAt) * 1000,
+                        2
+                    );
+
+                }
+            }
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. Mesures de performance du cache
+        |--------------------------------------------------------------------------
+        */
+
+        $totalMs = round(
+            (microtime(true) - $startedAt) * 1000,
+            2
+        );
+
+        Log::info("APPLICATION_CACHE_METRIC", [
+
+            "service" => "workflow",
+
+            "feature" => $feature,
+
+            "key" => $cacheKey,
+
+            "status" => $cacheStatus,
+
+            "hit" => $cacheStatus === "HIT" ? 1 : 0,
+
+            "miss" => $cacheStatus === "MISS" ? 1 : 0,
+
+            "bypass" => $cacheStatus === "BYPASS" ? 1 : 0,
+
+            "workflow_count" => $cacheHit
+                ? count($mapped)
+                : $workflowCount,
+
+            "computation_ms" => $computationMs,
+
+            "total_ms" => $totalMs,
+
+            "saved_ms_estimate" => $cacheStatus === "HIT"
+                ? $totalMs
+                : 0,
+
+        ]);
+
+        return response()->json([
+            "success" => true,
+            "data" => $mapped,
+        ]);
+
+    } catch (\Throwable $th) {
+
+        Log::error("WORKFLOW_INDEX_ERROR", [
+
+            "message" => $th->getMessage(),
+
+            "file" => $th->getFile(),
+
+            "line" => $th->getLine(),
+
+            "total_ms" => round(
+                (microtime(true) - $startedAt) * 1000,
+                2
+            ),
+
+            "cache_status" => $cacheStatus,
+
+        ]);
+
+        return response()->json(
+            [
+                "success" => false,
+                "message" => "Erreur lors de la récupération des workflows",
+                "error" => $th->getMessage(),
+            ],
+            500
+        );
+    }
+}
+    public function Stableindex(Request $request)
     {
         try {
             $token = $request->bearerToken();
@@ -1034,6 +1459,9 @@ if ($instance->status === 'COMPLETE') {
 
             DB::commit();
 
+            $this->workflowConfigurationCacheService
+    ->invalidateIndex();
+
             return response()->json(
                 [
                     "success" => true,
@@ -1130,6 +1558,9 @@ public function destroyByDocument($documentId)
             // Suppression du workflow
             $workflow->delete();
         }
+
+        $this->workflowConfigurationCacheService
+    ->invalidateIndex();
 
         DB::commit();
 

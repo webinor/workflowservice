@@ -32,7 +32,6 @@ class WorkflowPermissionService
                     "/permissions/check-batch-role",
                 $payload
             );
-        // ->acceptJson()->post(config('services.user_service.base_url') . '/permissions/check-batch', $payload);
 
         if ($response->failed()) {
             throw new \Exception(
@@ -68,7 +67,6 @@ class WorkflowPermissionService
                     "/permissions/check-batch",
                 $payload
             );
-        // ->acceptJson()->post(config('services.user_service.base_url') . '/permissions/check-batch', $payload);
 
         if ($response->failed()) {
             throw new \Exception(
