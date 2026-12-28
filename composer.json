@@ -69,5 +69,14 @@
         "options": {
             "symlink": true
         }
-    }]
+    },
+
+    {
+            "type": "vcs",
+            "url": "git@github.com:webinor/laravel-cache.git"
+    }
+
+    
+
+]
 }
