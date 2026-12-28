@@ -88,6 +88,11 @@ return [
             false
         ),
 
+        'workflow_availability' => env(
+    'CACHE_WORKFLOW_AVAILABILITY',
+    false
+),
+
     ],
 
     /*
@@ -107,6 +112,11 @@ return [
             'CACHE_WORKFLOW_CONFIGURATIONS_TTL',
             1800
         ),
+
+        'workflow_availability' => (int) env(
+    'CACHE_WORKFLOW_AVAILABILITY_TTL',
+    600
+),
 
     ],
 

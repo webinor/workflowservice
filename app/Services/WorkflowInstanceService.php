@@ -8,13 +8,15 @@ use App\Models\WorkflowInstanceStep;
 use App\Models\WorkflowInstanceStepAssignment;
 use App\Models\WorkflowStatusHistory;
 use App\Models\WorkflowStatusLabel;
-use App\Models\WorkflowStepRole;
 use App\Services\ResolveDepartmentValidator;
 use App\Services\ResponsibilityService;
+use App\Services\Workflow\WorkflowDynamicResolverService;
 use App\Services\Workflow\WorkflowInstanceResolverService;
+use App\Services\Workflow\WorkflowStepAssignmentResolver;
 use App\Services\WorkflowNotificationMessageRegistry;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -26,13 +28,23 @@ class WorkflowInstanceService
     protected WorkflowInstanceResolverService $resolver;
     protected ResponsibilityService $responsibilityService;
 
+    protected WorkflowStepAssignmentResolver $assignmentResolver;
+
+    protected WorkflowDynamicResolverService $dynamicResolver;
+
+
     public function __construct(
         WorkflowInstanceResolverService $workflowInstanceResolverService,
-        ResponsibilityService $responsibilityService
+        ResponsibilityService $responsibilityService,
+         WorkflowStepAssignmentResolver $assignmentResolver,
+         WorkflowDynamicResolverService $dynamicResolver
 
     ) {
         $this->resolver = $workflowInstanceResolverService;
         $this->responsibilityService = $responsibilityService;
+        $this->assignmentResolver = $assignmentResolver;
+        $this->dynamicResolver = $dynamicResolver;
+
 
     }
 
@@ -729,7 +741,7 @@ public function cancel(
 protected function resolveNotificationUserIds(
     array $identifiers,
     string $policy,
-    $request
+    Request $request
 ): array {
 
     if (empty($identifiers)) {
@@ -797,12 +809,13 @@ protected function resolveNotificationUserIds(
 }
 
 protected function resolveNotificationTargets(
-    WorkflowInstanceStep $stepInstance,
-    $request
+    array $targets,
+    Request $request,
+    array $documentData
 ): array {
 
-    $assignments = $stepInstance->assignments()
-        ->get();
+    $roleIds = $targets['roles_ids'] ?? [];
+    $assignments = $targets['assignments'] ?? [];
 
     /*
     |--------------------------------------------------------------------------
@@ -810,20 +823,18 @@ protected function resolveNotificationTargets(
     |--------------------------------------------------------------------------
     */
 
-    $assignedUserIds = $assignments
-        ->pluck("assigned_user_id")
-        ->filter()
-        ->unique()
-        ->values()
-        ->toArray();
+    if (!empty($assignments)) {
 
-    // throw new Exception(json_encode($assignments), 1);
-    
+        $userIds = collect($assignments)
+            ->pluck('user_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
 
-    if (!empty($assignedUserIds)) {
         return [
-            "policy" => NotificationPolicy::USER,
-            "user_ids" => $assignedUserIds,
+            'policy' => NotificationPolicy::USER,
+            'user_ids' => $userIds,
         ];
     }
 
@@ -833,27 +844,19 @@ protected function resolveNotificationTargets(
     |--------------------------------------------------------------------------
     */
 
-    $roleIds = $assignments
-        ->pluck("role_id")
-        ->filter()
-        ->unique()
-        ->values()
-        ->toArray();
-
     if (empty($roleIds)) {
         return [
-            "policy" => NotificationPolicy::ROLE,
-            "user_ids" => [],
+            'policy' => NotificationPolicy::ROLE,
+            'user_ids' => [],
         ];
     }
 
     $response = Http::acceptJson()
         ->withToken($request->bearerToken())
         ->post(
-            config("services.user_service.base_url") .
-            "/roles/users",
+            config('services.user_service.base_url') . '/roles/users',
             [
-                "role_ids" => $roleIds,
+                'role_ids' => $roleIds,
             ]
         );
 
@@ -864,25 +867,25 @@ protected function resolveNotificationTargets(
         );
     }
 
-    $userIds = collect(
-        $response->json("data", [])
-    )
-        ->pluck("id")
+    $userIds = collect($response->json('data', []))
+        ->pluck('id')
         ->filter()
         ->unique()
         ->values()
         ->toArray();
 
     return [
-        "policy" => NotificationPolicy::ROLE,
-        "user_ids" => $userIds,
+        'policy' => NotificationPolicy::ROLE,
+        'user_ids' => $userIds,
     ];
 }
 
+
 public function notifyNextValidators(
     WorkflowInstanceStep $stepInstance,
-    $request,
-    $departmentId = null
+    Request $request,
+    array $targets,
+    array $documentData
 ) {
     $workflowInstance = $stepInstance->workflowInstance;
 
@@ -896,9 +899,12 @@ public function notifyNextValidators(
     */
 
     $notificationTargets = $this->resolveNotificationTargets(
-        $stepInstance,
-        $request
+        $targets,
+        $request,
+        $documentData
     );
+
+    // throw new Exception(json_encode($notificationTargets), 1);
 
     if (empty($notificationTargets["user_ids"])) {
         return;
@@ -906,7 +912,6 @@ public function notifyNextValidators(
 
     $userIds = $notificationTargets["user_ids"];
 
-    // throw new Exception(json_encode($notificationTargets), 1);
 
 
     /*

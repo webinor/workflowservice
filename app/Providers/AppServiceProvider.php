@@ -2,34 +2,36 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
+use App\Models\Signature;
+use App\Models\WorkflowInstance;
+use App\Models\WorkflowInstanceStep;
+use App\Observers\SignatureObserver;
+use App\Observers\WorkflowInstanceObserver;
+use App\Observers\WorkflowInstanceStepObserver;
 use Doctrine\DBAL\Types\Type;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     *
-     * @return void
-     */
     public function register()
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     *
-     * @return void
-     */
     public function boot()
     {
-          if (!Type::hasType('enum')) {
-        Type::addType('enum', \Doctrine\DBAL\Types\StringType::class);
-    }
+        if (!Type::hasType('enum')) {
+            Type::addType('enum', \Doctrine\DBAL\Types\StringType::class);
+        }
 
-    // Optionnel mais recommandé pour éviter d'autres erreurs
-    Schema::defaultStringLength(191);
+        Schema::defaultStringLength(191);
+
+        // Workflow availability cache observers
+        Signature::observe(SignatureObserver::class);
+
+        WorkflowInstance::observe(WorkflowInstanceObserver::class);
+
+        WorkflowInstanceStep::observe(WorkflowInstanceStepObserver::class);
     }
 }

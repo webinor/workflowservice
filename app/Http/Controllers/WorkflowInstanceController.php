@@ -47,6 +47,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
+use App\Services\WorkflowCache\WorkflowAvailabilityCacheService;
+
 class WorkflowInstanceController extends Controller
 {
     use ResolveDepartmentValidator;
@@ -58,20 +60,32 @@ class WorkflowInstanceController extends Controller
     protected WorkflowStepCreationService $workflowStepCreationService;
     protected WorkflowInstanceStepGenerator $workflowInstanceStepGenerator;
     protected WorkflowStepAssignmentResolver $assignmentResolver;
+    protected WorkflowDynamicResolverService $dynamicResolver;
+
+
+    protected WorkflowAvailabilityCacheService $availabilityCache;
 
     protected CurrentActorResolver $actorResolver;
     protected WorkflowDocumentDataService $documentDataService;
 
+
+
+
     public function __construct(
         WorkflowInstanceService $workflowInstanceService,
         WorkflowInstanceResolverService $workflowInstanceResolverService,
-    WorkflowStatusManager $workflowStatusManager,
+        WorkflowStatusManager $workflowStatusManager,
         WorkflowCancellationService $workflowCancellationService,
         WorkflowStepCreationService $workflowStepCreationService,
         WorkflowInstanceStepGenerator $workflowInstanceStepGenerator,
         CurrentActorResolver $actorResolver,
         WorkflowStepAssignmentResolver $assignmentResolver,
-        WorkflowDocumentDataService $documentDataService
+        WorkflowDocumentDataService $documentDataService,
+
+        WorkflowAvailabilityCacheService $availabilityCache,
+
+     WorkflowDynamicResolverService $dynamicResolver
+
         
         
     ) {
@@ -84,6 +98,9 @@ class WorkflowInstanceController extends Controller
          $this->actorResolver = $actorResolver;
          $this->assignmentResolver = $assignmentResolver;
          $this->documentDataService = $documentDataService;
+
+         $this->availabilityCache = $availabilityCache;
+         $this->dynamicResolver = $dynamicResolver;
          
     }
 
@@ -162,7 +179,7 @@ class WorkflowInstanceController extends Controller
 
     public function history(
         Request $request,
-        WorkflowDynamicResolverService $resolver,
+        // WorkflowDynamicResolverService $resolver,
         DepartmentServiceClient $departmentServiceClient,
         // int $documentId
         string $documentUuid
@@ -274,6 +291,7 @@ class WorkflowInstanceController extends Controller
             }
         }
 
+        $resolver = $this->dynamicResolver;
         /**
          * ===========================================
          * TIMELINE
@@ -652,16 +670,18 @@ class WorkflowInstanceController extends Controller
 
     public function store(
     StoreWorkflowInstanceRequest $request,
-    WorkflowDynamicResolverService $resolver,
     WorkflowPathResolverService $pathResolver,
     WorkflowEventEngine $WorkflowEventEngine
 ) {
     DB::beginTransaction();
 
     try {
-        // return
         $validated = $request->validated();
-        $userConnected = $validated["created_by"];
+        // return
+        // $userCopnnected = $validated["created_by"];
+
+        $userConnected = $request->get("user");
+
 
         $STATUS_NOT_STARTED = "NOT_STARTED";
         $STATUS_PENDING = "PENDING";
@@ -695,9 +715,9 @@ class WorkflowInstanceController extends Controller
         // throw new Exception(json_encode($workflowInstance));
 
         
-        $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
+        $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken() , $userConnected );
         
-        // throw new Exception(json_encode($documentData));
+        // throw new Exception(json_encode($documentData['user']));
 
         $workflow = Workflow::with([
             "steps.stepRoles",
@@ -769,57 +789,6 @@ class WorkflowInstanceController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            Log::info(
-                "WORKFLOW REACHABLE STEP",
-                [
-                    "index" => $reachableIndex,
-
-                    "step_id" => $reachableStep->id ?? null,
-                    "step_name" => $reachableStep->name ?? null,
-                    "step_position" => $reachableStep->position ?? null,
-
-                    "step_status_label" =>
-                        $reachableStep->status_label ?? null,
-
-                    "workflow_status_label_id" =>
-                        $reachableStep->workflow_status_label_id ?? null,
-
-                    "workflow_status_label_code" =>
-                        optional(
-                            $reachableStep->workflowStatusLabel
-                        )->code,
-
-                    "workflow_status_label_name" =>
-                        optional(
-                            $reachableStep->workflowStatusLabel
-                        )->name,
-
-                    "assignment_mode" =>
-                        $reachableStep->assignment_mode ?? null,
-
-                    "assignment_rule" =>
-                        $reachableStep->assignment_rule ?? null,
-
-                    "role_id" =>
-                        $reachableStep->role_id ?? null,
-
-                    "is_archived_step" =>
-                        $reachableStep->is_archived_step ?? null,
-
-                    "is_payment_step" =>
-                        $reachableStep->is_payment_step ?? null,
-
-                    "completion_rule" =>
-                        $reachableStep->completion_rule ?? null,
-
-                    "completion_rule_config" =>
-                        $reachableStep->completion_rule_config ?? null,
-
-                    "is_bypassable" =>
-                        $reachableStep->is_bypassable ?? null,
-                ]
-            );
-
             /*
             |--------------------------------------------------------------------------
             | Rôles de l'étape
@@ -889,57 +858,7 @@ class WorkflowInstanceController extends Controller
                     as $transitionIndex => $transition
                 ) {
 
-                    Log::info(
-                        "WORKFLOW REACHABLE STEP TRANSITION",
-                        [
-                            "step_index" => $reachableIndex,
-
-                            "step_id" =>
-                                $reachableStep->id ?? null,
-
-                            "step_name" =>
-                                $reachableStep->name ?? null,
-
-                            "transition_index" =>
-                                $transitionIndex,
-
-                            "transition_id" =>
-                                $transition->id ?? null,
-
-                            "from_step_id" =>
-                                $transition->from_step_id ?? null,
-
-                            "to_step_id" =>
-                                $transition->to_step_id ?? null,
-
-                            "transition_name" =>
-                                $transition->name ?? null,
-
-                            "condition_type" =>
-                                $transition->condition_type ?? null,
-
-                            "is_active" =>
-                                $transition->is_active ?? null,
-
-                            "to_step_id_from_relation" =>
-                                optional(
-                                    $transition->toStep
-                                )->id,
-
-                            "to_step_name" =>
-                                optional(
-                                    $transition->toStep
-                                )->name,
-
-                            "to_step_position" =>
-                                optional(
-                                    $transition->toStep
-                                )->position,
-
-                            "transition_data" =>
-                                $transition->toArray(),
-                        ]
-                    );
+                
 
                     /*
                     |--------------------------------------------------------------------------
@@ -1005,67 +924,35 @@ class WorkflowInstanceController extends Controller
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Dump complet de l'étape
-            |--------------------------------------------------------------------------
-            |
-            | Permet d'auditer également d'éventuels attributs ajoutés
-            | ou relations chargées par getReachableSteps().
-            |
-            */
-
-            Log::debug(
-                "WORKFLOW REACHABLE STEP RAW DATA",
-                [
-                    "step_index" => $reachableIndex,
-                    "step_id" => $reachableStep->id ?? null,
-                    "step_data" => $reachableStep->toArray(),
-                ]
-            );
+         
         }
 
-        Log::info(
-            "WORKFLOW REACHABLE STEPS AUDIT - END",
-            [
-                "workflow_instance_id" => $workflowInstance->id,
-                "reachable_steps_count" => count($reachableSteps),
-
-                "reachable_step_ids" => collect($reachableSteps)
-                    ->map(function ($step) {
-                        return $step->id ?? null;
-                    })
-                    ->values()
-                    ->toArray(),
-
-                "reachable_step_names" => collect($reachableSteps)
-                    ->map(function ($step) {
-                        return $step->name ?? null;
-                    })
-                    ->values()
-                    ->toArray(),
-
-                "reachable_step_positions" => collect($reachableSteps)
-                    ->map(function ($step) {
-                        return $step->position ?? null;
-                    })
-                    ->values()
-                    ->toArray(),
-            ]
-        );
-
+   
         // throw new Exception(json_encode(collect($reachableSteps)->pluck('name')));
 
+        $stepsTargets = [];
         // foreach ($validated['steps'] as $index => $step) {
         foreach ($reachableSteps as $index => $step) {
             $stepRoles = $this->assignmentResolver->resolve(
                 $step,
                 $userConnected,
-                $resolver,
+                $this->dynamicResolver,
                 $documentData
             );
 
-            // throw new Exception(json_encode(collect($stepRoles)));
+
+    $stepsTargets[$step['id']] = [
+        'stepId' => $step['id'],
+        'targets' => $stepRoles,
+    ];
+
+            // if (sizeof($stepRoles['assignments']) > 0 && $step['assignment_rule'] == 'STATIC') {
+                // throw new Exception(json_encode(collect($stepsTargets)));
+            // }
+
+            //  if ($step['assignment_rule'] == 'STATIC') {
+            //     throw new Exception(json_encode(collect($stepRoles)));
+            // }
 
             $initialStatus =
                 $index === 0 ? $STATUS_PENDING : $STATUS_NOT_STARTED;
@@ -1081,6 +968,9 @@ class WorkflowInstanceController extends Controller
                 $userConnected
             );
         }
+
+            // throw new Exception(json_encode(collect($stepRoles ?? [])));
+
 
         // throw new Exception(json_encode(collect($unreachableSteps)->count()));
         // throw new Exception(json_encode(collect($unreachableSteps)->pluck("name")));
@@ -1098,28 +988,43 @@ class WorkflowInstanceController extends Controller
             $documentData
         );
 
-        $nextStep = $stepData["next_step"];
+        $nextInstanceStep = $stepData["next_step"];
         $transition = $stepData["transition"];
 
-        //  throw new Exception(json_encode($nextStep->assignments), 1);
+        //  throw new Exception(json_encode($nextInstanceStep->assignments), 1);
 
-        if ($nextStep) {
-            // $roleIdsToNotify = $this->getRoleIdsToNotify($nextStep);
+        if ($nextInstanceStep) {
+            // $roleIdsToNotify = $this->getRoleIdsToNotify($nextInstanceStep);
 
             //    throw new Exception(json_encode($roleIdsToNotify), 1);
 
-            $nextStep->update(["status" => "PENDING"]);
+            $nextInstanceStep->update(["status" => "PENDING"]);
             $workflowInstance->update([
                 "workflow_status_label_id" =>
                     $stepInstance->workflowStep->workflowStatusLabel->id ??
                     null,
             ]);
 
-            // return
+            $nextStepId = $nextInstanceStep -> workflowStep -> id ;
+
+            $targets = data_get($stepsTargets, "{$nextStepId}.targets", [
+    'roles_ids' => [],
+    'assignments' => [],
+]);
+
+            //    throw new Exception(json_encode(WorkflowStep::find($nextStepId)), 1);
+            //    throw new Exception(json_encode(WorkflowInstanceStep::find($nextInstanceStep->id)), 1);
+            //    throw new Exception(json_encode(WorkflowInstanceStep::find($nextInstanceStep->assignments)), 1);
+
+            //    throw new Exception(json_encode($targets), 1);
+
+
+            // return //assignmentResolver
             $this->workflowInstanceService->notifyNextValidators(
-                $nextStep,
+                $nextInstanceStep,
                 $request,
-                $departmentId
+                $targets,
+                $documentData
                 // $roleIdsToNotify
             );
 
@@ -1149,19 +1054,6 @@ class WorkflowInstanceController extends Controller
 
         DB::commit();
 
-        // $userConnected = $request->get("user");
-
-        // $WorkflowEventEngine->handleActionStep(
-        //     $documentData['uuid'],
-        //     $firstStep,
-        //     0,
-        //     [
-        //         "validatorId" => $userConnected["id"],
-        //         "actorId" => $documentData['actor_id'],
-        //         "transitionId" => $transition->id,
-        //     ]
-        // );
-
         return response()->json(
             $workflowInstance->load(["instance_steps"]),
             // $workflowInstance->load(["instance_steps" ,"activeInstanceStep.workflowStep.workflowStatusLabel"]),
@@ -1180,9 +1072,10 @@ class WorkflowInstanceController extends Controller
     public function toDeletegetStepRolesIds(
         WorkflowStep $step,
         array $userConnected,
-        WorkflowDynamicResolverService $resolver,
+        // WorkflowDynamicResolverService $resolver,
         array $documentData
     ): array {
+
 
         //   throw new Exception(($step["id"]), 1);
 
@@ -1227,7 +1120,7 @@ class WorkflowInstanceController extends Controller
             } elseif ($step["assignment_rule"] === "DIRECT_MANAGER") {
                 // throw new Exception(json_encode($stepRoles), 1);
 
-                $actor = $resolver->resolveActor($documentData); //  $documentData[$documentData["document_type"]["slug"]]["actor_details"];
+                $actor = $this->dynamicResolver->resolveActor($documentData); //  $documentData[$documentData["document_type"]["slug"]]["actor_details"];
                 // $validatorRole = $this->getRoleValidator($departmentId);
                 // throw new Exception(json_encode($step["assignment_rule"]), 1);
                 // throw new Exception(json_encode($actor["department_data"]['manager']['employee']['user']['role_ids']), 1);
@@ -1241,7 +1134,7 @@ class WorkflowInstanceController extends Controller
                 }
                 // throw new Exception(json_encode($stepRoles), 1);
             } elseif ($step["assignment_rule"] === "HEAD_OF_DEPARTMENT") {
-                $actor = $resolver->resolveActor($documentData);
+                $actor = $this->dynamicResolver->resolveActor($documentData);
 
 
 
@@ -1265,9 +1158,9 @@ class WorkflowInstanceController extends Controller
                 else{
 
 
-                 $exceptionalApprovers = $resolver->resolveExceptionalApprovers(
+                 $exceptionalApprovers = $this->dynamicResolver ->resolveExceptionalApprovers(
                     $actor["id"],
-                    $documentData
+                    // $documentData
                 );
 
 
@@ -1279,7 +1172,7 @@ class WorkflowInstanceController extends Controller
                 // throw new Exception(json_encode($actor), 1);
 
                 if ($exceptionalApprovers) {
-                    $stepRoles = $resolver->formatExceptionalApprovers(
+                    $stepRoles = $this->dynamicResolver ->formatExceptionalApprovers(
                         $exceptionalApprovers
                     );
 
@@ -1293,14 +1186,14 @@ class WorkflowInstanceController extends Controller
 
                     // $stepRoles = $exceptionalApprovers["role_ids"] ?? [];
                 } else {
-                    $dynamicUser = $resolver->resolveHeadStepRole(
+                    $dynamicUser = $this->dynamicResolver ->resolveHeadStepRole(
                         $step,
                         $documentData
                     );
 
                     // throw new Exception(json_encode($dynamicUser), 1);
 
-                    $user = $resolver->resolveUser($dynamicUser["user_id"]);
+                    $user = $this->dynamicResolver ->resolveUser($dynamicUser["user_id"]);
 
                     // throw new Exception(json_encode($user), 1);
 
@@ -1311,7 +1204,7 @@ class WorkflowInstanceController extends Controller
                     // throw new Exception(json_encode($stepRoles), 1);
                 }
             } elseif ($step["assignment_rule"] === "MISSION_EXECUTOR") {
-                $missionExecutor = $resolver->resolveActor($documentData);
+                $missionExecutor = $this->dynamicResolver ->resolveActor($documentData);
 
                 $agent_user_id = $documentData["actor_details"]["id"]; //resolveActor
 
@@ -1328,7 +1221,7 @@ class WorkflowInstanceController extends Controller
             } 
             elseif ($step["assignment_rule"] === "SIGNATORY") {
 
-    $dynamicUsers = $resolver->resolveHeadStepRole(
+    $dynamicUsers = $this->dynamicResolver ->resolveHeadStepRole(
         $step,
         $documentData
     );
@@ -1502,7 +1395,7 @@ return [
             } elseif (in_array($step["assignment_rule"] , ["OPERATOR" , "PURCHASE_SERVICE"]) ) {
                 // throw new Exception(json_encode($step["assignment_rule"]), 1);
 
-                $dynamicUsers = $resolver->resolveHeadStepRole(
+                $dynamicUsers = $this->dynamicResolver->resolveHeadStepRole(
                     $step,
                     $documentData
                 );
@@ -1576,7 +1469,7 @@ return [
 
             // $assignedAgentId = $documentData['purchase_request']['request_order']['payment_agent_employee_id']?? null;
 
-             $dynamicUsers = $resolver->resolveHeadStepRole(
+             $dynamicUsers = $this->dynamicResolver->resolveHeadStepRole(
                     $step,
                     $documentData
                 );
@@ -2128,18 +2021,21 @@ protected function advanceWorkflowAfterStep(
     public function testNotify(
         Request $request,
         WorkflowInstanceStep $workflowInstanceStep,
-        $departmentId
+        array $targets,
+        array $documentData
     ) {
         // ✅ Voir ce que contient l'étape
         //if ($request->has('debug')) {
         //  return response()->json($workflowInstanceStep);
         //}
 
+        
         // ✅ Appeler ton service
         return $this->workflowInstanceService->notifyNextValidators(
             $workflowInstanceStep,
             $request,
-            $departmentId
+            $targets,
+            $documentData
         );
 
         // if ($result && $result["success"]) {
@@ -2290,7 +2186,7 @@ protected function advanceWorkflowAfterStep(
                 );
             }
 
-            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken());
+            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken() , $user);
 
             //  throw new Exception(json_encode($documentData), 1);
 
@@ -2503,7 +2399,8 @@ protected function advanceWorkflowAfterStep(
 
         $documentData = $this->documentDataService->getDocumentData(
             $instance,
-            $request->bearerToken()
+            $request->bearerToken(),
+            $user
         );
 
         /*
@@ -2823,7 +2720,7 @@ protected function advanceWorkflowAfterStep(
             // DOCUMENT DATA
             // =====================================
 
-            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken());
+            $documentData = $this->documentDataService->getDocumentData($instance, $request->bearerToken() , $user);
 
             // =====================================
             // AVANCER LE WORKFLOW
@@ -2930,6 +2827,7 @@ protected function advanceWorkflowAfterStep(
 
     public function continueExistingWorkflowInstance(
         Request $request,
+        // WorkflowDynamicResolverService $resolver,
         string $document_uuid
     ) {
         DB::beginTransaction();
@@ -2941,7 +2839,7 @@ protected function advanceWorkflowAfterStep(
                 $document_uuid
             )->firstOrFail();
 
-            $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken());
+            $documentData = $this->documentDataService->getDocumentData($workflowInstance, $request->bearerToken() ,$userConnected);
 
             $currentStep = $this->getFirstStepInstance($workflowInstance);
 
@@ -2979,13 +2877,13 @@ protected function advanceWorkflowAfterStep(
                 $documentData
             );
 
-            $nextStep = $stepData["next_step"];
+            $nextInstanceStep = $stepData["next_step"];
 
             // =====================================
             // 2. Vérifier s'il existe une étape suivante
             // =====================================
 
-            if (!$nextStep) {
+            if (!$nextInstanceStep) {
                 // Le workflow est terminé
                 $workflowInstance->update([
                     "status" => "COMPLETE",
@@ -3003,10 +2901,10 @@ protected function advanceWorkflowAfterStep(
             // 4. Activer l'étape suivante
             // =====================================
 
-            $nextStep->update([
+            $nextInstanceStep->update([
                 "status" => "PENDING",
                 "due_date" => now()->addHours(
-                    $nextStep->workflowStep->delay_hours ?? 24
+                    $nextInstanceStep->workflowStep->delay_hours ?? 24
                 ),
             ]);
 
@@ -3017,24 +2915,48 @@ protected function advanceWorkflowAfterStep(
             $workflowInstance->update([
                 "status" => "PENDING",
                 "workflow_status_label_idoooooooooooooooo" =>
-                    $nextStep->workflowStep->workflowStatusLabel->id ?? null,
+                    $nextInstanceStep->workflowStep->workflowStatusLabel->id ?? null,
             ]);
 
             // =====================================
             // 6. Récupérer les rôles à notifier
             // =====================================
 
-            $roleIdsToNotify = $this->getRoleIdsToNotify($nextStep);
+            // $roleIdsToNotify = $this->getRoleIdsToNotify($nextInstanceStep);
 
             // =====================================
             // 7. Notifier les validateurs
             // =====================================
 
+
+                $nextStep = $nextInstanceStep -> workflowStep  ;
+            $nextStepId = $nextStep -> workflowStep -> id ;
+
+              $stepRoles = $this->assignmentResolver->resolve(
+                $nextStep,
+                $userConnected,
+                $this->dynamicResolver,
+                $documentData
+            );
+
+
+    $stepsTargets[$nextStep['id']] = [
+        'step' => $nextStep,
+        'targets' => $stepRoles,
+    ];
+
+        
+
+            $targets = data_get($stepsTargets, "{$nextStepId}.targets", [
+    'roles_ids' => [],
+    'assignments' => [],
+]);
             // return
             $this->workflowInstanceService->notifyNextValidators(
-                $nextStep,
+                $nextInstanceStep,
                 $request,
-                $workflowInstance->department_id ?? null
+                $targets,
+                $documentData
                 // $roleIdsToNotify
             );
 
@@ -3428,12 +3350,22 @@ public function markReceiptsReceivedWaitingClosure(
              * Nous ne modifions pas workflow_instances.status :
              * l'instance demeure PENDING.
              */
-            DB::table('workflow_instance_steps')
-                ->where('id', $instanceStep->id)
-                ->update([
-                    'workflow_status_label_id' => $targetStatus->id,
-                    'updated_at' => now(),
-                ]);
+            // DB::table('workflow_instance_steps')
+            //     ->where('id', $instanceStep->id)
+            //     ->update([
+            //         'workflow_status_label_id' => $targetStatus->id,
+            //         'updated_at' => now(),
+            //     ]);
+
+            $instanceStepModel = WorkflowInstanceStep::findOrFail($instanceStep->id);
+
+$instanceStepModel->update([
+    'workflow_status_label_id' => $targetStatus->id,
+]);
+
+//             $this->availabilityCache->forgetDocument(
+//     (int) $instance->document_id
+// );
 
             return [
                 'success' => true,
@@ -3672,11 +3604,14 @@ protected function checkBlockingRules(
             $validGroup = true;
 
             foreach ($groupConditions as $condition) {
-                if (!$this->evaluateCondition($condition, $documentData)) {
 
 
-               
+                $isSatisfy = $this->evaluateCondition($condition, $documentData);
 
+        // throw new Exception(json_encode($documentData['user']['permissions']), 1);
+
+
+                if (!$isSatisfy) {
 
                     $validGroup = false;
                     break;
@@ -3897,7 +3832,7 @@ protected function getNextStep(
     protected function executeAfterCommit(
         WorkflowInstance $instance,
         WorkflowInstanceStep $currentStep,
-        ?WorkflowInstanceStep $nextStep,
+        ?WorkflowInstanceStep $nextInstanceStep,
         array $roleIdsToNotify,
         Request $request,
         array $user,
@@ -3905,10 +3840,13 @@ protected function getNextStep(
         ?string $actionStepId,
         $WorkflowEventEngine,
         array $documentData
+        // array $targets = []
     ): void {
         // =====================================
         // PAYMENT
         // =====================================
+
+             $userConnected = $request->get("user");
 
 
         // =====================================
@@ -3916,32 +3854,44 @@ protected function getNextStep(
         // =====================================
 
         if (
-            $nextStep &&
-            $nextStep->status === "PENDING" &&
-            !$nextStep->workflowStep->is_archived_step
+            $nextInstanceStep &&
+            $nextInstanceStep->status === "PENDING" &&
+            !$nextInstanceStep->workflowStep->is_archived_step
         ) {
-            $this->workflowInstanceService->notifyNextValidators(
+
+          $nextStep = $nextInstanceStep -> workflowStep  ;
+            $nextStepId = $nextStep -> workflowStep -> id ;
+
+              $stepRoles = $this->assignmentResolver->resolve(
                 $nextStep,
+                $userConnected,
+                $this->dynamicResolver,
+                $documentData
+            );
+
+
+    $stepsTargets[$nextStep['id']] = [
+        'step' => $nextStep,
+        'targets' => $stepRoles,
+    ];
+
+        
+
+            $targets = data_get($stepsTargets, "{$nextStepId}.targets", [
+    'roles_ids' => [],
+    'assignments' => [],
+]);
+            // return
+            $this->workflowInstanceService->notifyNextValidators(
+                $nextInstanceStep,
                 $request,
-                $instance->department_id ?? null
+                $targets,
+                $documentData
                 // $roleIdsToNotify
             );
         }
 
-        // =====================================
-        // EVENTS
-        // =====================================
-
-    //     $WorkflowEventEngine->handleActionStep(
-    //         $documentUuid,
-    //         $currentStep,
-    //         $actionStepId,
-    //          [
-    //     "validatorId" => $user["id"],
-    //     "actorId" => $documentData['actor_id']
-    // ]
-    //     );
-
+       
         
     }
 
@@ -4142,12 +4092,17 @@ private function confirmPhysicalDocuments(
         // throw new Exception(json_encode($pathTransitions->pluck('name')), 1);
 
         foreach ($pathTransitions as $transition) {
-            if (
-                $this->transitionConditionsAreSatisfied(
+
+
+         $transitionConditionsAreSatisfied = $this->transitionConditionsAreSatisfied(
                     $transition,
                     $documentData
-                )
-            ) {
+                );
+
+
+
+
+            if ($transitionConditionsAreSatisfied) {
                 return $transition->toStep;
             }
         }
@@ -4550,6 +4505,7 @@ protected function New_get_step(
         }
 
         if ($condition->condition_type === "userPermission") {
+
             $userPermissions = $data["user"]["permissions"] ?? [];
 
             //   throw new Exception(json_encode($userPermissions), 1);

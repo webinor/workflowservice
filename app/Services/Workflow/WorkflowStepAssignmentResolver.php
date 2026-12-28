@@ -47,9 +47,9 @@ class WorkflowStepAssignmentResolver
         
         //   throw new Exception(($step["id"]), 1);
 
-        if ($step["id"] == 230) {
             //    throw new Exception(json_encode($step), 1);
-        }
+
+
 
         $strict[] = [
             "value" => $step["assignment_mode"],

@@ -26,7 +26,7 @@ class WorkflowDocumentDataService
 public function getDocumentData(
     WorkflowInstance $instance,
     ?string $token,
-    array $user = []
+    array $user 
 ): array {
 
     $documentData = $this->fetchDocument(
@@ -34,6 +34,9 @@ public function getDocumentData(
         $token,
         false
     );
+
+        // throw new Exception(json_encode($user));
+
 
     return $this->prepareDocumentData($documentData, $user);
 }
@@ -280,6 +283,9 @@ protected function prepareDocumentData(
         ->unique()
         ->values()
         ->toArray();
+
+        // throw new Exception(json_encode($permissions));
+    
 
     $documentData["user"] = [
     // $documentData["connected_user"] = [

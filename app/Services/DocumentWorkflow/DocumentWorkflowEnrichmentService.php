@@ -9,24 +9,30 @@ use App\Services\DocumentEnricherRegistry;
 use App\Services\ResponsibilityService;
 use App\Services\Workflow\WorkflowInstanceResolverService;
 use App\Services\WorkflowInstanceService;
+use CasConnect\ApplicationCache\Contracts\ApplicationCacheInterface;
 
 class DocumentWorkflowEnrichmentService
 {
+    private const AVAILABILITY_FEATURE = 'workflow_availability';
+
     protected DocumentEnricherRegistry $registry;
     protected WorkflowInstanceService $workflowInstanceService;
     protected ResponsibilityService $responsibilityService;
     protected WorkflowInstanceResolverService $resolver;
+    protected ApplicationCacheInterface $cache;
 
     public function __construct(
         DocumentEnricherRegistry $registry,
         WorkflowInstanceService $workflowInstanceService,
         ResponsibilityService $responsibilityService,
-        WorkflowInstanceResolverService $resolver
+        WorkflowInstanceResolverService $resolver,
+        ApplicationCacheInterface $cache
     ) {
         $this->registry = $registry;
         $this->workflowInstanceService = $workflowInstanceService;
         $this->responsibilityService = $responsibilityService;
         $this->resolver = $resolver;
+        $this->cache = $cache;
     }
 
     /**
@@ -85,10 +91,71 @@ class DocumentWorkflowEnrichmentService
     }
 
     /**
-     * Récupère les contextes de disponibilité de plusieurs documents.
+     * Récupère les contextes de disponibilité.
+     *
+     * Les contextes sont mis en cache individuellement par document.
+     * Les documents absents du cache sont calculés en batch.
      */
     public function availabilityContexts(array $documentIds): array
     {
+        $documentIds = array_values(array_unique($documentIds));
+
+        if (empty($documentIds)) {
+            return [];
+        }
+
+        if (!$this->cache->enabled(self::AVAILABILITY_FEATURE)) {
+            return $this->buildAvailabilityContexts($documentIds);
+        }
+
+        /*
+        * Les résultats calculés sont conservés temporairement
+        * pour éviter plusieurs exécutions du batch SQL.
+        */
+        $computedContexts = null;
+
+        $contexts = [];
+
+        foreach ($documentIds as $documentId) {
+            $cacheKey = $this->availabilityCacheKey($documentId);
+
+            $contexts[(string) $documentId] = $this->cache->remember(
+                self::AVAILABILITY_FEATURE,
+                $cacheKey,
+                function () use (
+                    &$computedContexts,
+                    $documentIds,
+                    $documentId
+                ) {
+                    if ($computedContexts === null) {
+                        $computedContexts = collect(
+                            $this->buildAvailabilityContexts($documentIds)
+                        )->keyBy(function ($context) {
+                            return (string) $context['document_id'];
+                        })->all();
+                    }
+
+                    return $computedContexts[(string) $documentId] ?? null;
+                }
+            );
+        }
+
+        return collect($documentIds)
+            ->map(function ($documentId) use ($contexts) {
+                return $contexts[(string) $documentId];
+            })
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Construit les contextes de disponibilité en batch.
+     *
+     * Cette méthode conserve les requêtes et la logique existantes.
+     */
+    protected function buildAvailabilityContexts(
+        array $documentIds
+    ): array {
         // 1. Récupérer tous les workflows en une fois.
         $workflows = WorkflowInstance::query()
             ->whereIn("document_id", $documentIds)
@@ -159,6 +226,14 @@ class DocumentWorkflowEnrichmentService
             })
             ->values()
             ->toArray();
+    }
+
+    /**
+     * Construit la clé de cache d'un document.
+     */
+    protected function availabilityCacheKey($documentId): string
+    {
+        return "document:{$documentId}";
     }
 
     /**
