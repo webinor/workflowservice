@@ -561,7 +561,7 @@ if (!$assignedAgentId) {
         ->withToken(request()->bearerToken())
         ->timeout(15)
         ->post(
-            config('services.user_service.base_url') . '/by-roles',
+            config('services.user_service.base_url') . '/users/by-roles',
             [
                 'roles' => $roleIds,
                 'group_by_role' => true,
