@@ -62,14 +62,7 @@
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
-    "repositories": [{
-        "name": "casconnect-cache",
-        "type": "path",
-        "url": "../laravel-application-cache",
-        "options": {
-            "symlink": true
-        }
-    },
+    "repositories": [
 
     {
             "type": "vcs",
