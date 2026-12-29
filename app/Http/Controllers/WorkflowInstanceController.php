@@ -2480,7 +2480,7 @@ protected function advanceWorkflowAfterStep(
             $documentData
         );
 
-        // throw new Exception($isCompleted, 1);
+        // throw new Exception($assignments, 1);
         
 
         $hasRejected = $assignments
@@ -2636,19 +2636,20 @@ protected function advanceWorkflowAfterStep(
 
         
 
-        if ($documentData['uuid'] != "450a27f8-6ef5-43b5-9bd8-9ea5481ce3ac") {
+        // if ($documentData['uuid'] != "450a27f8-6ef5-43b5-9bd8-9ea5481ce3ac") {
           
+        //     DB::commit();
+
+        // }
+        // else{
+
+        //     DB::commit();
+
+
+        // }
+
             DB::commit();
 
-        }
-        else{
-
-            DB::commit();
-
-
-
-
-        }
 
         /*
          * =====================================================
@@ -2664,15 +2665,45 @@ protected function advanceWorkflowAfterStep(
             "instance" => $instance,
         ]);
 
-    } catch (\Throwable $th) {
+    } catch (\Illuminate\Database\QueryException $e) {
 
-        DB::rollBack();
+    Log::error('Database error', [
+        'message' => $e->getMessage(),
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
+    ]);
 
-        return response()->json([
-            "success" => false,
-            "message" => $th->getMessage(),
-        ], 500);
-    }
+    return response()->json([
+        'success' => false,
+        'message' => 'Une erreur est survenue lors de l’accès aux données.',
+    ], 500);
+
+} catch (\Throwable $e) {
+
+    Log::error('Unexpected error', [
+        'message' => $e->getMessage(),
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
+        'trace' => $e->getTraceAsString(),
+    ]);
+
+    return response()->json([
+        'success' => false,
+        'message' => config('app.debug')
+            ? $e->getMessage()
+            : 'Une erreur interne est survenue.',
+        'exception' => config('app.debug')
+            ? get_class($e)
+            : null,
+        'location' => config('app.debug')
+            ? [
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]
+            : null,
+    ], 500);
+
+}
 }
 
 
@@ -2930,7 +2961,7 @@ protected function advanceWorkflowAfterStep(
 
 
                 $nextStep = $nextInstanceStep -> workflowStep  ;
-            $nextStepId = $nextStep -> workflowStep -> id ;
+            $nextStepId = $nextStep -> id ;
 
               $stepRoles = $this->assignmentResolver->resolve(
                 $nextStep,
@@ -3860,7 +3891,8 @@ protected function getNextStep(
         ) {
 
           $nextStep = $nextInstanceStep -> workflowStep  ;
-            $nextStepId = $nextStep -> workflowStep -> id ;
+          
+            $nextStepId = $nextStep -> id ;
 
               $stepRoles = $this->assignmentResolver->resolve(
                 $nextStep,
