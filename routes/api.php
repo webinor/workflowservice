@@ -223,7 +223,7 @@ Route::post(
 ]);
 
 
-Route::get(
+Route::post(
     '/documents/{documentId}/participants',
     [WorkflowParticipantController::class, 'index']
 );
