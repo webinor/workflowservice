@@ -913,6 +913,8 @@ public function notifyNextValidators(
     $userIds = $notificationTargets["user_ids"];
 
 
+    // throw new Exception(json_encode($userIds), 1);
+
 
     /*
     |--------------------------------------------------------------------------
