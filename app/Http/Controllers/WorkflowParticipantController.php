@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Services\Workflow\Participant\ParticipantService;
+use Exception;
 
 class WorkflowParticipantController extends Controller
 {
@@ -12,7 +13,15 @@ class WorkflowParticipantController extends Controller
     int $documentId,
     ParticipantService $service
 ) {
-    $documentType = $request->query('document_type');
+    // $documentType = $request->query('document_type');
+
+          $documentType = $request->input('document_type');
+        $context = $request->input('context',[]);
+
+
+        // throw new Exception(json_encode($context), 1);
+        
+
 
     if (!$documentType) {
         return response()->json([
@@ -23,7 +32,8 @@ class WorkflowParticipantController extends Controller
 
     $participants = $service->getParticipants(
         $documentId,
-        $documentType
+        $documentType,
+        $context
     );
 
     return response()->json(array_merge([

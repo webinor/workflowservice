@@ -7,6 +7,7 @@ use App\Models\WorkflowInstance;
 interface ParticipantResolver
 {
     public function resolve(
-        WorkflowInstance $instance
+        WorkflowInstance $instance,
+        array $context = []
     ): array;
 }

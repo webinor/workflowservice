@@ -7,7 +7,7 @@ use App\Services\Workflow\Participant\ParticipantResolver;
 
 class TaxiParticipantResolver implements ParticipantResolver
 {
-    public function resolve(WorkflowInstance $instance): array
+    public function resolve(WorkflowInstance $instance, $context = []): array
     {
         $participants = [];
 

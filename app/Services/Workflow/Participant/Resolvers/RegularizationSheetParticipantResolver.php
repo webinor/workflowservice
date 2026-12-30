@@ -4,10 +4,12 @@ namespace App\Services\Workflow\Participant\Resolvers;
 
 use App\Models\WorkflowInstance;
 use App\Services\Workflow\Participant\ParticipantResolver;
+use Carbon\Carbon;
+use Exception;
 
 class RegularizationSheetParticipantResolver implements ParticipantResolver
 {
-    public function resolve(WorkflowInstance $instance): array
+    public function resolve(WorkflowInstance $instance , $context = []): array
     {
         $participants = [];
 
@@ -23,7 +25,17 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
         |
         */
 
-        $regularizationStep = $instance
+        $regularizationSheet = $context['regularization_sheet'];
+
+        $assistanceMode = $regularizationSheet['assistance_mode'] ?? null;
+
+        $isUrgent = $assistanceMode === 'ASSISTANCE_URGENT';
+
+        // throw new Exception(json_encode(($regularizationSheet)), 1);
+
+        if (!$isUrgent) {
+
+         $regularizationStep = $instance
             ->instance_steps()
             ->whereHas(
                 'workflowStep.workflowActionSteps',
@@ -36,6 +48,8 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
             )
             ->first();
 
+
+
         /*
         |--------------------------------------------------------------------------
         | 2. Récupérer la position de la régularisation
@@ -46,6 +60,8 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
             ? $regularizationStep->position
             : null;
 
+        
+      
         /*
         |--------------------------------------------------------------------------
         | 3. Récupérer uniquement les étapes AVANT la régularisation
@@ -55,7 +71,8 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
         $instanceSteps = $instance
             ->instance_steps()
             ->with([
-                'assignments'
+                'assignments',
+                'workflowStep'
             ])
             ->when(
                 $regularizationPosition !== null,
@@ -69,8 +86,61 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
 
                 }
             )
-            ->orderBy('position')
+            ->orderBy('executed_at')
             ->get();
+            
+            
+        
+        } else {
+
+
+             $instanceSteps = $instance
+    ->instance_steps()
+    ->whereHas('workflowStep', function ($query) {
+        $query->where('dynamic_rule', 'OPERATIONS_DIRECTOR');
+    })
+    ->with(['assignments'])
+    ->get();
+
+
+
+
+//     $odDateSign = Carbon::createFromFormat(
+//     'd-m-Y H:i',
+//     $operationsDirectorStep->executed_at
+// );
+
+// $instanceSteps = $instance
+//     ->instance_steps()
+//     ->with(['assignments'])
+//     ->when(
+
+//         $odDateSign !== null,
+//         function ($query) use ($odDateSign) {
+//             $query->where('executed_at', '', $odDateSign);
+//         }
+
+//     )
+//     ->whereNotNull('executed_at')
+//     ->orderBy('executed_at')
+//     ->get();
+
+        // throw new Exception(json_encode(($odDateSign)), 1);
+        // throw new Exception(json_encode(($instanceSteps->count())), 1);
+
+            
+        
+        }
+        
+
+        // throw new Exception(json_encode(($regularizationStep->pluck('workflow_step_id'))), 1);
+        // throw new Exception(json_encode(($instanceSteps)), 1);
+        
+
+       
+
+       
+
 
         /*
         |--------------------------------------------------------------------------
@@ -178,6 +248,8 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
 
                     'source_value' =>
                         $assignment->source_value,
+
+                    'dynamic_rule' => $instanceStep->workflowStep->dynamic_rule
                 ];
             }
         }

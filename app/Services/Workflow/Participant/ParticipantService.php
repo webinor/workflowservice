@@ -12,7 +12,8 @@ class ParticipantService
 {
    public function getParticipants(
     int $documentId,
-    string $documentType
+    string $documentType,
+    array $context = []
 ): array
 {
     $instance = WorkflowInstance::with([
@@ -35,7 +36,7 @@ class ParticipantService
 //   throw new \Exception(json_encode($businessSignatures), 1);
   
 
-     $participants =  $participantResolver->resolve($instance);
+     $participants =  $participantResolver->resolve($instance , $context );
 
 
      
