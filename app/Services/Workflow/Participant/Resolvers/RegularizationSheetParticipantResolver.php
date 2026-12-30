@@ -96,9 +96,9 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
 
              $instanceSteps = $instance
     ->instance_steps()
-    // ->whereHas('workflowStep', function ($query) {
-    //     $query->where('dynamic_rule', 'OPERATIONS_DIRECTOR');
-    // })
+    ->whereHas('workflowStep', function ($query) {
+        $query->where('dynamic_rule', 'OPERATIONS_DIRECTOR');
+    })
     ->with(['assignments'])
     ->get();
 
@@ -130,7 +130,7 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
 
             
         
-                throw new Exception(json_encode(($instanceSteps->pluck('workflow_step_id'))), 1);
+                // throw new Exception(json_encode(($instanceSteps->pluck('workflow_step_id'))), 1);
                 // throw new Exception(json_encode(($instanceSteps)), 1);
         
         }
