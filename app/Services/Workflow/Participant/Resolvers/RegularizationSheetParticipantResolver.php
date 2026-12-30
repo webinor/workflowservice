@@ -31,7 +31,7 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
 
         $isUrgent = $assistanceMode === 'ASSISTANCE_URGENT';
 
-        throw new Exception(json_encode(($isUrgent)), 1);
+        // throw new Exception(json_encode(($isUrgent)), 1);
 
         if (!$isUrgent) {
 
@@ -134,7 +134,7 @@ class RegularizationSheetParticipantResolver implements ParticipantResolver
         
 
         // throw new Exception(json_encode(($regularizationStep->pluck('workflow_step_id'))), 1);
-        // throw new Exception(json_encode(($instanceSteps)), 1);
+        throw new Exception(json_encode(($instanceSteps)), 1);
         
 
        
